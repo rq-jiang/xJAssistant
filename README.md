@@ -36,4 +36,6 @@ Flyway 首次启动时创建用户、会话和消息表。迁移脚本位于 `sr
 - 原始文件通过 `DocumentObjectStore` 接口存取；本地实现写入 `./data/knowledge-objects`，Docker Compose 使用持久卷挂载该目录。
 - 当前阶段完成数据模型和存储抽象。上传 API、解析/切分工作流和 Embedding 生成会分阶段增加。
 - 向量列暂不固定维度；Embedding 模型确定后再按实际维度加 ANN 索引。
-- 管理 API 位于 `/api/admin/knowledge-bases`，仅管理员 JWT 可访问。支持创建知识库、上传 PDF/DOCX/TXT/Markdown、上传新版本、查看文档与任务状态；当前上传任务进入 `QUEUED`，等待后续解析工作器实现。
+- 管理 API 位于 `/api/admin/knowledge-bases`，仅管理员 JWT 可访问。支持创建知识库、上传 PDF/DOCX/TXT/Markdown、上传新版本、查看文档与任务状态。
+- 知识入库任务通过 PostgreSQL 事务发件箱可靠投递到 RabbitMQ `knowledge.ingestion` 队列；RabbitMQ 未启动时，发件箱会保留事件并持续重试。当前解析工作器尚未实现，消息会留在持久队列等待后续解析、切片和向量化消费者接入。管理控制台可在 `http://localhost:15672` 查看队列（本地默认账号 `support_chat`，密码 `support_chat_dev`）。
+- 本地开发启动依赖：`docker compose up -d postgres rabbitmq`。IDEA 直接启动 Java 后端时，RabbitMQ 默认连接 `localhost:5672`；通过 Compose 启动后端时使用 `rabbitmq:5672`。默认凭据仅用于本地开发，部署时请设置 `RABBITMQ_USERNAME` 和 `RABBITMQ_PASSWORD`。

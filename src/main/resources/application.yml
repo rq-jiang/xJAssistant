@@ -11,6 +11,16 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:support_chat}
+    password: ${RABBITMQ_PASSWORD:support_chat_dev}
+    connection-timeout: 2s
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
   servlet:
     multipart:
       max-file-size: 20MB
@@ -36,6 +46,9 @@ management:
         enabled: true
 app:
   knowledge:
+    messaging:
+      outbox-poll-interval: ${KNOWLEDGE_OUTBOX_POLL_INTERVAL:1000}
+      confirm-timeout: ${KNOWLEDGE_RABBIT_CONFIRM_TIMEOUT:5s}
     upload:
       max-size: ${KNOWLEDGE_MAX_FILE_SIZE:20971520}
     admin:

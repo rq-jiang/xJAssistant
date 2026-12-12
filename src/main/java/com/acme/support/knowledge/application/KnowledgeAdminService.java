@@ -143,6 +143,8 @@ public class KnowledgeAdminService {
                         """, versionId, documentId, version, originalName, contentType, objectKey, checksum, file.getSize(), "QUEUED", userId, Timestamp.from(now));
                 jdbc.update("INSERT INTO knowledge_ingestion_job(id, document_version_id, status, stage, attempt_count, created_at) VALUES(?,?,?,?,?,?)",
                         jobId, versionId, "QUEUED", "PARSE", 0, Timestamp.from(now));
+                jdbc.update("INSERT INTO knowledge_outbox_event(event_id, job_id, event_type, created_at) VALUES(?,?,?,?)",
+                        UUID.randomUUID(), jobId, "KNOWLEDGE_INGESTION_REQUESTED", Timestamp.from(now));
                 return new IngestionJobView(jobId, versionId, "QUEUED", "PARSE", 0, null, now, null, null);
             });
         } catch (RuntimeException ex) {

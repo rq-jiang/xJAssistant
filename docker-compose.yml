@@ -1,4 +1,20 @@
 services:
+  rabbitmq:
+    image: rabbitmq:4.1-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-support_chat}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-support_chat_dev}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - support-chat-rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   postgres:
     image: pgvector/pgvector:1.0.0-pg17-trixie
     environment:
@@ -34,6 +50,10 @@ services:
       JWT_SECRET: ${JWT_SECRET:-ZGV2LW9ubHktc3VwcG9ydC1jaGF0LWtleS1yZXBsYWNlLWJlZm9yZS1kZXBsb3ltZW50}
       APP_ADMIN_USERNAME: ${APP_ADMIN_USERNAME:-}
       APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:-}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-support_chat}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-support_chat_dev}
     expose:
       - "8080"
     volumes:
@@ -41,7 +61,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
 
 volumes:
   support-chat-postgres:
+  support-chat-rabbitmq:
   knowledge-files:
