@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
+import java.sql.Timestamp;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -37,7 +38,8 @@ public class KnowledgeAdminService {
             jdbc.update("""
                     INSERT INTO knowledge_base(id, tenant_id, name, description, created_by, created_at, updated_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?)
-                    """, id, tenantId, normalized, description == null ? null : description.trim(), userId, now, now);
+                    """, id, tenantId, normalized, description == null ? null : description.trim(), userId,
+                    Timestamp.from(now), Timestamp.from(now));
         } catch (org.springframework.dao.DuplicateKeyException ex) {
             throw new KnowledgeInputException("该知识库名称已存在");
         }
@@ -128,9 +130,9 @@ public class KnowledgeAdminService {
             return transactions.execute(status -> {
                 if (existingDocumentId == null) {
                     jdbc.update("INSERT INTO knowledge_document(id, knowledge_base_id, tenant_id, title, created_by, created_at, updated_at) VALUES(?,?,?,?,?,?,?)",
-                            documentId, knowledgeBaseId, tenantId, title, userId, now, now);
+                            documentId, knowledgeBaseId, tenantId, title, userId, Timestamp.from(now), Timestamp.from(now));
                 } else {
-                    jdbc.update("UPDATE knowledge_document SET updated_at=? WHERE id=? AND tenant_id=?", now, documentId, tenantId);
+                    jdbc.update("UPDATE knowledge_document SET updated_at=? WHERE id=? AND tenant_id=?", Timestamp.from(now), documentId, tenantId);
                 }
                 Integer latest=jdbc.queryForObject("SELECT COALESCE(MAX(version_number),0) FROM knowledge_document_version WHERE document_id=?", Integer.class, documentId);
                 int version=latest+1;
@@ -138,9 +140,9 @@ public class KnowledgeAdminService {
                         INSERT INTO knowledge_document_version(id, document_id, version_number, original_filename, content_type,
                           object_key, sha256, size_bytes, status, uploaded_by, created_at)
                         VALUES(?,?,?,?,?,?,?,?,?,?,?)
-                        """, versionId, documentId, version, originalName, contentType, objectKey, checksum, file.getSize(), "QUEUED", userId, now);
+                        """, versionId, documentId, version, originalName, contentType, objectKey, checksum, file.getSize(), "QUEUED", userId, Timestamp.from(now));
                 jdbc.update("INSERT INTO knowledge_ingestion_job(id, document_version_id, status, stage, attempt_count, created_at) VALUES(?,?,?,?,?,?)",
-                        jobId, versionId, "QUEUED", "PARSE", 0, now);
+                        jobId, versionId, "QUEUED", "PARSE", 0, Timestamp.from(now));
                 return new IngestionJobView(jobId, versionId, "QUEUED", "PARSE", 0, null, now, null, null);
             });
         } catch (RuntimeException ex) {
