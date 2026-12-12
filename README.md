@@ -47,4 +47,4 @@ Flyway 首次启动时创建用户、会话和消息表。迁移脚本位于 `sr
 
 - 聊天请求使用当前用户 JWT 的租户 ID，只检索该租户下知识库中已发布版本的片段；默认用 BGE-M3 生成查询向量，并以 pgvector 精确相似度取前 6 条，低于 `RAG_RETRIEVAL_MIN_SCORE` 的结果不送入模型。
 - 找到相关资料后，Ollama 聊天模型根据片段生成回答并标注 `[1]` 等引用号；来源标题、章节及摘录会随消息保存，重新打开会话仍可查看。无足够相关资料时系统直接提示转人工，不请求模型编造答案。
-- 默认生成模型为 `qwen4`，需在后端配置的 Ollama 实例中可用；可用 `RAG_GENERATION_MODEL` 更换模型，并通过 `RAG_RETRIEVAL_TOP_K`、`RAG_RETRIEVAL_MIN_SCORE` 调整召回范围和最低相似度。Ollama 官方 `qwen4:latest` 模型文件约 36–37 GB；确认磁盘与内存资源充足后再下载。若模型不可见，检查 `ollama list` 及 `OLLAMA_BASE_URL` 指向的服务。
+- 默认生成模型为 `qwen3.5:4b`，需在后端配置的 Ollama 实例中可用；可用 `RAG_GENERATION_MODEL` 更换模型，并通过 `RAG_RETRIEVAL_TOP_K`、`RAG_RETRIEVAL_MIN_SCORE` 调整召回范围和最低相似度。若模型不可见，检查 `ollama list` 及 `OLLAMA_BASE_URL` 指向的服务。
