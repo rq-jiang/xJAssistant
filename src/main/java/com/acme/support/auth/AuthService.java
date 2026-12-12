@@ -23,11 +23,13 @@ public class AuthService {
     private final JwtEncoder jwtEncoder;
     private final String issuer;
     private final Duration ttl;
+    private final UUID tenantId;
 
     public AuthService(UserJpaRepository users, PasswordEncoder passwordEncoder, JwtEncoder jwtEncoder,
                        @Value("${spring.security.jwt.issuer}") String issuer,
-                       @Value("${spring.security.jwt.ttl}") Duration ttl) {
-        this.users=users; this.passwordEncoder=passwordEncoder; this.jwtEncoder=jwtEncoder; this.issuer=issuer; this.ttl=ttl;
+                       @Value("${spring.security.jwt.ttl}") Duration ttl,
+                       @Value("${app.knowledge.tenant-id}") UUID tenantId) {
+        this.users=users; this.passwordEncoder=passwordEncoder; this.jwtEncoder=jwtEncoder; this.issuer=issuer; this.ttl=ttl; this.tenantId=tenantId;
     }
 
     @Transactional
@@ -35,7 +37,7 @@ public class AuthService {
         String normalized = username.trim().toLowerCase(Locale.ROOT);
         if (users.existsByUsername(normalized)) throw new AuthException("该用户名已被使用");
         UUID id = UUID.randomUUID();
-        UserEntity user = users.save(new UserEntity(id, normalized, passwordEncoder.encode(password), id, Instant.now()));
+        UserEntity user = users.save(new UserEntity(id, normalized, passwordEncoder.encode(password), tenantId, Instant.now()));
         return issue(user);
     }
 

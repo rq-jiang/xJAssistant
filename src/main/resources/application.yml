@@ -11,6 +11,8 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
+    placeholders:
+      tenantId: ${APP_TENANT_ID:00000000-0000-0000-0000-000000000001}
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
@@ -58,6 +60,7 @@ management:
         enabled: true
 app:
   knowledge:
+    tenant-id: ${APP_TENANT_ID:00000000-0000-0000-0000-000000000001}
     messaging:
       outbox-poll-interval: ${KNOWLEDGE_OUTBOX_POLL_INTERVAL:1000}
       confirm-timeout: ${KNOWLEDGE_RABBIT_CONFIRM_TIMEOUT:5s}

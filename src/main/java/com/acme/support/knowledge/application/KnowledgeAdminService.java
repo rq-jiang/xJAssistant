@@ -57,13 +57,15 @@ public class KnowledgeAdminService {
     public List<DocumentView> listDocuments(UUID tenantId, UUID knowledgeBaseId) {
         requireKnowledgeBase(tenantId, knowledgeBaseId);
         return jdbc.query("""
-                SELECT d.id, d.title, d.updated_at, v.version_number, v.status AS version_status,
+                SELECT d.id, d.title, d.updated_at, v.id AS latest_version_id, v.version_number, v.status AS version_status,
+                       pv.version_number AS published_version, d.published_version_id,
                        j.id AS job_id, j.status AS job_status, j.stage, j.attempt_count, j.last_error
                 FROM knowledge_document d
                 LEFT JOIN LATERAL (
                     SELECT id, version_number, status FROM knowledge_document_version
                     WHERE document_id=d.id ORDER BY version_number DESC LIMIT 1
                 ) v ON TRUE
+                LEFT JOIN knowledge_document_version pv ON pv.id=d.published_version_id
                 LEFT JOIN LATERAL (
                     SELECT id, status, stage, attempt_count, last_error FROM knowledge_ingestion_job
                     WHERE document_version_id=(SELECT id FROM knowledge_document_version WHERE document_id=d.id ORDER BY version_number DESC LIMIT 1)
@@ -72,9 +74,35 @@ public class KnowledgeAdminService {
                 WHERE d.tenant_id=? AND d.knowledge_base_id=? AND d.archived_at IS NULL
                 ORDER BY d.updated_at DESC
                 """, (rs, row) -> new DocumentView(rs.getObject("id", UUID.class), rs.getString("title"),
-                rs.getTimestamp("updated_at").toInstant(), (Integer) rs.getObject("version_number"), rs.getString("version_status"),
+                rs.getTimestamp("updated_at").toInstant(), rs.getObject("latest_version_id", UUID.class),
+                (Integer) rs.getObject("version_number"), rs.getString("version_status"),
+                (Integer) rs.getObject("published_version"), rs.getObject("published_version_id", UUID.class),
                 rs.getObject("job_id", UUID.class), rs.getString("job_status"), rs.getString("stage"),
                 (Integer) rs.getObject("attempt_count"), rs.getString("last_error")), tenantId, knowledgeBaseId);
+    }
+
+    public void publishVersion(UUID tenantId, UUID knowledgeBaseId, UUID documentId, UUID versionId) {
+        requireKnowledgeBase(tenantId, knowledgeBaseId);
+        transactions.executeWithoutResult(status -> {
+            List<String> versionStatuses=jdbc.query("""
+                    SELECT v.status FROM knowledge_document_version v
+                    JOIN knowledge_document d ON d.id=v.document_id
+                    WHERE v.id=? AND v.document_id=? AND d.knowledge_base_id=? AND d.tenant_id=?
+                    FOR UPDATE OF d, v
+                    """, (rs, row) -> rs.getString("status"), versionId, documentId, knowledgeBaseId, tenantId);
+            if (versionStatuses.isEmpty()) throw new KnowledgeNotFoundException("找不到该文档版本");
+            String versionStatus=versionStatuses.get(0);
+            if (!"READY".equals(versionStatus) && !"PUBLISHED".equals(versionStatus)) {
+                throw new KnowledgeInputException("文档处理完成后才能发布");
+            }
+            jdbc.update("""
+                    UPDATE knowledge_document_version SET status='SUPERSEDED'
+                    WHERE id=(SELECT published_version_id FROM knowledge_document WHERE id=?) AND id<>?
+                      AND status='PUBLISHED'
+                    """, documentId, versionId);
+            jdbc.update("UPDATE knowledge_document_version SET status='PUBLISHED' WHERE id=? AND status='READY'", versionId);
+            jdbc.update("UPDATE knowledge_document SET published_version_id=?, updated_at=now() WHERE id=?", versionId, documentId);
+        });
     }
 
     public IngestionJobView uploadDocument(UUID tenantId, UUID userId, UUID knowledgeBaseId, MultipartFile file) {
@@ -183,7 +211,9 @@ public class KnowledgeAdminService {
     }
 
     public record KnowledgeBaseView(UUID id, String name, String description, Instant createdAt, Instant updatedAt) {}
-    public record DocumentView(UUID id, String title, Instant updatedAt, Integer latestVersion, String versionStatus,
+    public record DocumentView(UUID id, String title, Instant updatedAt, UUID latestVersionId,
+                               Integer latestVersion, String versionStatus,
+                               Integer publishedVersion, UUID publishedVersionId,
                                UUID latestJobId, String jobStatus, String stage, Integer attemptCount, String lastError) {}
     public record IngestionJobView(UUID id, UUID documentVersionId, String status, String stage, int attemptCount,
                                    String lastError, Instant createdAt, Instant startedAt, Instant finishedAt) {}

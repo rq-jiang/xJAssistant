@@ -18,11 +18,13 @@ public class BootstrapAdmin implements ApplicationRunner {
     private final PasswordEncoder passwordEncoder;
     private final String username;
     private final String password;
+    private final UUID tenantId;
 
     public BootstrapAdmin(UserJpaRepository users, PasswordEncoder passwordEncoder,
                           @Value("${app.knowledge.admin.username:}") String username,
-                          @Value("${app.knowledge.admin.password:}") String password) {
-        this.users=users; this.passwordEncoder=passwordEncoder; this.username=username; this.password=password;
+                          @Value("${app.knowledge.admin.password:}") String password,
+                          @Value("${app.knowledge.tenant-id}") UUID tenantId) {
+        this.users=users; this.passwordEncoder=passwordEncoder; this.username=username; this.password=password; this.tenantId=tenantId;
     }
 
     @Override @Transactional
@@ -33,9 +35,10 @@ public class BootstrapAdmin implements ApplicationRunner {
         if (user == null) {
             if (password.length()<12) throw new IllegalStateException("Bootstrap admin password must be at least 12 characters");
             UUID id=UUID.randomUUID();
-            user=new UserEntity(id, normalized, passwordEncoder.encode(password), id, Instant.now(), "ADMIN");
+            user=new UserEntity(id, normalized, passwordEncoder.encode(password), tenantId, Instant.now(), "ADMIN");
         } else {
             user.setRole("ADMIN");
+            user.setTenantId(tenantId);
         }
         users.save(user);
     }

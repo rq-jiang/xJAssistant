@@ -27,6 +27,7 @@ Vue 3 → Spring Cloud Gateway（JWT 校验）→ Spring Boot Chat API（JWT 校
 - Vue 将令牌保存在当前标签页的 `sessionStorage`，退出时清除。
 - 本地开发有默认 JWT 密钥，**仅供本地使用**。部署时必须为网关与聊天 API 配置一致的 `JWT_SECRET`（至少 32 字节的 Base64 值），并单独配置数据库口令。HS256 密钥仅用于此单体项目的初始部署；若之后拆分服务，应改用非对称签名与密钥轮换。
 - 普通注册账号默认是 `USER`。首次初始化管理员时，通过 `APP_ADMIN_USERNAME` 和 `APP_ADMIN_PASSWORD` 环境变量指定账户；新账号会被创建为管理员，已存在账号会被提升为管理员。初始管理员创建后建议移除密码环境变量并重启。
+- 当前版本按单企业部署，所有用户共享 `APP_TENANT_ID`（默认固定 UUID），知识库及会话数据统一归属该租户。部署后不要随意更换此值；Flyway V6 会把已有租户数据归并到该 ID。
 
 Flyway 首次启动时创建用户、会话和消息表。迁移脚本位于 `src/main/resources/db/migration`；Hibernate 仅校验结构，不自动改表。
 
@@ -37,6 +38,7 @@ Flyway 首次启动时创建用户、会话和消息表。迁移脚本位于 `sr
 - 当前阶段完成数据模型和存储抽象。上传 API、解析/切分工作流和 Embedding 生成会分阶段增加。
 - 向量列暂不固定维度；Embedding 模型确定后再按实际维度加 ANN 索引。
 - 管理 API 位于 `/api/admin/knowledge-bases`，仅管理员 JWT 可访问。支持创建知识库、上传 PDF/DOCX/TXT/Markdown、上传新版本、查看文档与任务状态。
+- 文档入库成功后状态为“待发布”；管理员在知识库管理页发布 `READY` 版本后，版本才会成为用户问答可检索的当前版本。更新版本处理期间，原已发布版本继续有效，直到新版本发布替换。
 - 知识入库任务通过 PostgreSQL 事务发件箱可靠投递到 RabbitMQ `knowledge.ingestion` 队列；RabbitMQ 未启动时，发件箱会保留事件并持续重试。当前解析工作器尚未实现，消息会留在持久队列等待后续解析、切片和向量化消费者接入。管理控制台可在 `http://localhost:15672` 查看队列（本地默认账号 `support_chat`，密码 `support_chat_dev`）。
 - 本地开发启动依赖：`docker compose up -d postgres rabbitmq`。IDEA 直接启动 Java 后端时，RabbitMQ 默认连接 `localhost:5672`；通过 Compose 启动后端时使用 `rabbitmq:5672`。默认凭据仅用于本地开发，部署时请设置 `RABBITMQ_USERNAME` 和 `RABBITMQ_PASSWORD`。
 - 入库消费者使用 Apache Tika 3.4.0 按真实内容识别并解析 PDF、DOCX、TXT、Markdown；按标题/段落和 1200 字符目标长度切片，默认重叠 120 字符。切片通过 Ollama `bge-m3` 批量生成 1024 维向量，和文本块一起保存到 pgvector。扫描 PDF 没有可提取文字时会将任务标记为失败并提示需要 OCR；OCR 尚未接入。

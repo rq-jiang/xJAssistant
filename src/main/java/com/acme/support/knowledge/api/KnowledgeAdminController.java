@@ -53,6 +53,15 @@ public class KnowledgeAdminController {
         return knowledge.uploadVersion(tenantId(jwt), userId(jwt), knowledgeBaseId, documentId, file);
     }
 
+    @PostMapping("/knowledge-bases/{knowledgeBaseId}/documents/{documentId}/versions/{versionId}/publish")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void publishVersion(@AuthenticationPrincipal Jwt jwt,
+                               @PathVariable UUID knowledgeBaseId,
+                               @PathVariable UUID documentId,
+                               @PathVariable UUID versionId) {
+        knowledge.publishVersion(tenantId(jwt), knowledgeBaseId, documentId, versionId);
+    }
+
     @GetMapping("/knowledge-ingestion-jobs/{jobId}")
     public KnowledgeAdminService.IngestionJobView job(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID jobId) {
         return knowledge.getJob(tenantId(jwt), jobId);

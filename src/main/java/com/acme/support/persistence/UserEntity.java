@@ -33,4 +33,5 @@ public class UserEntity {
     public boolean isEnabled() { return enabled; }
     public String getRole() { return role; }
     public void setRole(String role) { this.role=role; }
+    public void setTenantId(UUID tenantId) { this.tenantId=tenantId; }
 }
