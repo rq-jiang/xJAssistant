@@ -112,6 +112,7 @@ button, textarea { font: inherit; }
 .document-info strong { color: #46564a; font-size: 11px; font-weight: 500; }
 .document-info small { margin-top: 5px; color: #a0aaa0; font-size: 9px; }
 .document-info .document-error { color: #ab5c4d; white-space: normal; }
+.publish-action { flex: 0 0 auto; padding: 7px 10px; }
 .job-status { padding: 4px 7px; border-radius: 999px; background: #edf1ed; color: #718075; font-size: 9px; }
 .job-status.queued { background: #fff4e3; color: #a37d3e; }
 .job-status.completed { background: #e6f3e9; color: #43805b; }
