@@ -19,6 +19,16 @@ html { height: 100%; }
 body { margin: 0; min-width: 320px; min-height: 100%; background: #f6f7f3; }
 button, textarea { font: inherit; }
 .workspace { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; background: radial-gradient(ellipse at 50% 43%, #fbfcf8 0%, #f6f7f3 72%); }
+.auth-screen { flex: 1; display: grid; place-items: center; padding: 24px; }
+.auth-card { width: min(100%, 390px); padding: 34px; border: 1px solid #e2e8df; border-radius: 18px; background: #fff; box-shadow: 0 16px 50px #344d3815; }
+.auth-brand { display: flex; align-items: center; gap: 10px; color: #768579; font-size: 11px; }
+.auth-card h1 { margin: 28px 0 6px; color: #243c31; font-family: Georgia, 'Noto Sans SC', serif; font-size: 26px; font-weight: 500; }
+.auth-subtitle { margin: 0 0 24px; color: #839087; font-size: 12px; }
+.auth-card label { display: block; margin: 15px 0; color: #65746a; font-size: 11px; }
+.auth-card input { display: block; width: 100%; height: 42px; margin-top: 7px; padding: 0 11px; border: 1px solid #dfe5dc; border-radius: 8px; outline: none; color: #303d34; font-size: 13px; }
+.auth-card input:focus { border-color: #9fb99f; box-shadow: 0 0 0 3px #e9f0e7; }
+.auth-submit { width: 100%; height: 42px; margin-top: 8px; border: 0; border-radius: 8px; background: linear-gradient(145deg, #397051, #214b39); color: #fff; font-size: 13px; cursor: pointer; }
+.auth-toggle { width: 100%; margin-top: 14px; padding: 6px; border: 0; background: none; color: #67816e; font-size: 11px; cursor: pointer; }
 .topbar { height: 62px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 34px; border-bottom: 1px solid #e9ece6; background: #fbfcf9d9; backdrop-filter: blur(12px); }
 .conversation-name { display: flex; align-items: center; gap: 11px; font-size: 13px; font-weight: 600; color: #2e3a33; }
 .brand-mark { width: 27px; height: 27px; display: grid; place-items: center; border-radius: 8px; color: #fff; background: linear-gradient(145deg, #3e7158, #1f4938); font-family: Georgia, serif; font-size: 15px; font-weight: 600; box-shadow: 0 3px 8px #244d3d2b; }
@@ -26,6 +36,8 @@ button, textarea { font: inherit; }
 .assistant-label { display: flex; align-items: center; gap: 6px; color: #818d83; font-size: 11px; font-weight: 400; }
 .assistant-label i,.service-status i { width: 6px; height: 6px; border-radius: 50%; background: #58a47b; box-shadow: 0 0 0 3px #e3f1e8; }
 .topbar-actions { display: flex; align-items: center; gap: 17px; }
+.session-picker { max-width: 180px; border: 0; background: transparent; color: #718075; font-size: 11px; outline: none; }
+.logout-button { border: 0; background: transparent; color: #859087; font-size: 11px; cursor: pointer; }
 .service-status { display: flex; align-items: center; gap: 7px; color: #718075; font-size: 11px; }
 .new-conversation { padding: 7px 11px; display: flex; align-items: center; gap: 5px; border: 1px solid #dfe5dc; border-radius: 8px; background: #fff; color: #456553; font-size: 11px; cursor: pointer; transition: .18s; }
 .new-conversation span { font-size: 15px; line-height: 10px; }
@@ -63,12 +75,14 @@ button, textarea { font: inherit; }
 @keyframes appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes pulse { to { opacity: .35; transform: translateY(-3px); } }
 @media (max-width: 600px) {
+  .auth-screen { padding: 18px; }.auth-card { padding: 26px 22px; }
   .workspace { background: #f7f8f4; }
   .topbar { height: 54px; padding: 0 14px; padding-top: env(safe-area-inset-top); }
   .conversation-name { min-width: 0; gap: 8px; font-size: 12px; }
   .conversation-name > span:nth-child(2) { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .brand-mark { width: 25px; height: 25px; flex: none; }
   .topbar-actions { gap: 10px; flex: none; }.service-status { font-size: 0; gap: 0; }.service-status i { width: 7px; height: 7px; }
+  .session-picker { max-width: 90px; }.logout-button { display: none; }
   .new-conversation { padding: 7px 9px; font-size: 10px; }
   .conversation { padding: 16px 16px 12px; }
   .empty-state { margin-top: clamp(52px, 11vh, 100px); }

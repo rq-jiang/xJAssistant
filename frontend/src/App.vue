@@ -4,6 +4,10 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 const sessions = ref([])
 const currentId = ref(null)
 const currentSession = ref(null)
+const token = ref(sessionStorage.getItem('support-chat-token') || '')
+const authMode = ref('login')
+const authForm = ref({ username: '', password: '' })
+const authenticated = computed(() => Boolean(token.value))
 const draft = ref('')
 const busy = ref(false)
 const error = ref('')
@@ -12,7 +16,7 @@ const canSend = computed(() => draft.value.trim().length > 0 && !busy.value)
 
 async function api(path, options = {}) {
   const response = await fetch(path, {
-    headers: { 'Content-Type': 'application/json', ...options.headers },
+    headers: { 'Content-Type': 'application/json', ...(token.value ? { Authorization: `Bearer ${token.value}` } : {}), ...options.headers },
     ...options,
   })
   if (!response.ok) {
@@ -36,6 +40,30 @@ async function createSession() {
   } catch (e) {
     error.value = e.message
   }
+}
+
+async function openSession(id) {
+  try {
+    const session = await api(`/api/sessions/${id}`)
+    currentId.value = session.id
+    updateSession(session)
+  } catch (e) { error.value = e.message }
+}
+
+async function authenticate() {
+  error.value = ''
+  try {
+    const result = await api(`/api/auth/${authMode.value}`, { method: 'POST', body: JSON.stringify(authForm.value) })
+    token.value = result.accessToken
+    sessionStorage.setItem('support-chat-token', token.value)
+    sessions.value = await api('/api/sessions')
+    if (sessions.value.length) await openSession(sessions.value[0].id)
+  } catch (e) { error.value = e.message }
+}
+
+function logout() {
+  sessionStorage.removeItem('support-chat-token')
+  token.value = ''; currentId.value = null; currentSession.value = null; sessions.value = []
 }
 
 async function sendMessage() {
@@ -73,9 +101,12 @@ function handleKeydown(event) {
 }
 
 onMounted(async () => {
+  if (!token.value) return
   try {
     sessions.value = await api('/api/sessions')
+    if (sessions.value.length) await openSession(sessions.value[0].id)
   } catch (e) {
+    logout()
     error.value = e.message
   }
 })
@@ -83,6 +114,19 @@ onMounted(async () => {
 
 <template>
   <main class="workspace">
+    <section v-if="!authenticated" class="auth-screen">
+      <form class="auth-card" @submit.prevent="authenticate">
+        <div class="auth-brand"><span class="brand-mark">C</span><span>专属企业服务</span></div>
+        <h1>{{ authMode === 'login' ? '欢迎回来' : '创建服务账户' }}</h1>
+        <p class="auth-subtitle">{{ authMode === 'login' ? '登录后继续您的服务咨询' : '注册后即可开始咨询' }}</p>
+        <label>用户名<input v-model="authForm.username" autocomplete="username" minlength="3" maxlength="80" required /></label>
+        <label>密码<input v-model="authForm.password" :autocomplete="authMode === 'login' ? 'current-password' : 'new-password'" type="password" minlength="8" maxlength="128" required /></label>
+        <div v-if="error" class="error-message">{{ error }}</div>
+        <button class="auth-submit" type="submit">{{ authMode === 'login' ? '登录' : '注册并登录' }}</button>
+        <button class="auth-toggle" type="button" @click="authMode = authMode === 'login' ? 'register' : 'login'; error = ''">{{ authMode === 'login' ? '还没有账户？创建账户' : '已有账户？返回登录' }}</button>
+      </form>
+    </section>
+    <template v-else>
     <header class="topbar">
       <div class="conversation-name">
         <span class="brand-mark">C</span>
@@ -91,8 +135,12 @@ onMounted(async () => {
         <span class="assistant-label"><i></i> 专属服务</span>
       </div>
       <div class="topbar-actions">
+        <select v-if="sessions.length > 1" class="session-picker" :value="currentId" aria-label="切换会话" @change="openSession($event.target.value)">
+          <option v-for="session in sessions" :key="session.id" :value="session.id">{{ session.title }}</option>
+        </select>
         <span class="service-status"><i></i> 服务在线</span>
         <button class="new-conversation" type="button" @click="createSession"><span>＋</span> 新对话</button>
+        <button class="logout-button" type="button" @click="logout">退出</button>
       </div>
     </header>
 
@@ -138,5 +186,6 @@ onMounted(async () => {
       </form>
       <p class="disclaimer"><span>✦</span> 智能助手生成的回答仅供参考，重要事项请以正式确认为准</p>
     </footer>
+    </template>
   </main>
 </template>
