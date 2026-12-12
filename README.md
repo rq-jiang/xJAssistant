@@ -39,3 +39,5 @@ Flyway 首次启动时创建用户、会话和消息表。迁移脚本位于 `sr
 - 管理 API 位于 `/api/admin/knowledge-bases`，仅管理员 JWT 可访问。支持创建知识库、上传 PDF/DOCX/TXT/Markdown、上传新版本、查看文档与任务状态。
 - 知识入库任务通过 PostgreSQL 事务发件箱可靠投递到 RabbitMQ `knowledge.ingestion` 队列；RabbitMQ 未启动时，发件箱会保留事件并持续重试。当前解析工作器尚未实现，消息会留在持久队列等待后续解析、切片和向量化消费者接入。管理控制台可在 `http://localhost:15672` 查看队列（本地默认账号 `support_chat`，密码 `support_chat_dev`）。
 - 本地开发启动依赖：`docker compose up -d postgres rabbitmq`。IDEA 直接启动 Java 后端时，RabbitMQ 默认连接 `localhost:5672`；通过 Compose 启动后端时使用 `rabbitmq:5672`。默认凭据仅用于本地开发，部署时请设置 `RABBITMQ_USERNAME` 和 `RABBITMQ_PASSWORD`。
+- 入库消费者使用 Apache Tika 3.4.0 按真实内容识别并解析 PDF、DOCX、TXT、Markdown；按标题/段落和 1200 字符目标长度切片，默认重叠 120 字符。切片通过 Ollama `bge-m3` 批量生成 1024 维向量，和文本块一起保存到 pgvector。扫描 PDF 没有可提取文字时会将任务标记为失败并提示需要 OCR；OCR 尚未接入。
+- macOS 本地运行可执行 `brew install ollama`、`brew services start ollama`、`ollama pull bge-m3`。IDEA 启动后端默认访问 `http://localhost:11434`；也可使用 Compose 中的 Ollama 服务（`docker compose up -d ollama`，首次启动后运行 `docker compose exec ollama ollama pull bge-m3`）。Rabbit 消费者会等到配置的 Embedding 模型出现在 Ollama `/api/tags` 后才启动，避免模型未就绪时把待处理任务错误消费掉。

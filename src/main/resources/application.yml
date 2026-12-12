@@ -21,6 +21,18 @@ spring:
     publisher-returns: true
     template:
       mandatory: true
+    listener:
+      simple:
+        concurrency: 1
+        max-concurrency: 1
+        prefetch: 1
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          initial-interval: 1s
+          max-interval: 15s
+          multiplier: 2
+          max-attempts: ${KNOWLEDGE_INGESTION_MAX_ATTEMPTS:5}
   servlet:
     multipart:
       max-file-size: 20MB
@@ -49,6 +61,19 @@ app:
     messaging:
       outbox-poll-interval: ${KNOWLEDGE_OUTBOX_POLL_INTERVAL:1000}
       confirm-timeout: ${KNOWLEDGE_RABBIT_CONFIRM_TIMEOUT:5s}
+    ingestion:
+      max-attempts: ${KNOWLEDGE_INGESTION_MAX_ATTEMPTS:5}
+      lease-recovery-interval: ${KNOWLEDGE_LEASE_RECOVERY_INTERVAL:60000}
+    chunking:
+      max-characters: ${KNOWLEDGE_CHUNK_MAX_CHARACTERS:1200}
+      overlap-characters: ${KNOWLEDGE_CHUNK_OVERLAP_CHARACTERS:120}
+    embedding:
+      provider: ${KNOWLEDGE_EMBEDDING_PROVIDER:ollama}
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      model: ${KNOWLEDGE_EMBEDDING_MODEL:bge-m3}
+      dimensions: ${KNOWLEDGE_EMBEDDING_DIMENSIONS:1024}
+      batch-size: ${KNOWLEDGE_EMBEDDING_BATCH_SIZE:16}
+      readiness-check-interval: ${KNOWLEDGE_EMBEDDING_READINESS_CHECK_INTERVAL:10000}
     upload:
       max-size: ${KNOWLEDGE_MAX_FILE_SIZE:20971520}
     admin:

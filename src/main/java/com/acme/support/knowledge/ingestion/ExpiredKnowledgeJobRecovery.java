@@ -1,0 +1,51 @@
+package com.acme.support.knowledge.ingestion;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+@Component
+public class ExpiredKnowledgeJobRecovery {
+    private final JdbcTemplate jdbc;
+    private final TransactionTemplate transactions;
+
+    public ExpiredKnowledgeJobRecovery(JdbcTemplate jdbc, TransactionTemplate transactions) {
+        this.jdbc = jdbc;
+        this.transactions = transactions;
+    }
+
+    @Scheduled(fixedDelayString = "${app.knowledge.ingestion.lease-recovery-interval:60000}")
+    public void requeueExpiredJobs() {
+        transactions.executeWithoutResult(status -> {
+            List<ExpiredJob> jobs = jdbc.query("""
+                    SELECT j.id, j.document_version_id FROM knowledge_ingestion_job j
+                    WHERE j.status='PROCESSING' AND j.lease_until < now()
+                    ORDER BY j.started_at
+                    FOR UPDATE OF j SKIP LOCKED
+                    LIMIT 20
+                    """, (rs, row) -> new ExpiredJob(rs.getObject("id", UUID.class),
+                    rs.getObject("document_version_id", UUID.class)));
+            for (ExpiredJob job : jobs) {
+                Instant now = Instant.now();
+                jdbc.update("""
+                        UPDATE knowledge_ingestion_job
+                        SET status='QUEUED', stage='PARSE', lease_until=NULL,
+                            last_error='Worker lease expired; task requeued'
+                        WHERE id=? AND status='PROCESSING'
+                        """, job.id());
+                jdbc.update("UPDATE knowledge_document_version SET status='QUEUED', error_message='任务工作进程中断，已重新排队' WHERE id=?",
+                        job.versionId());
+                jdbc.update("INSERT INTO knowledge_outbox_event(event_id, job_id, event_type, created_at) VALUES(?,?,?,?)",
+                        UUID.randomUUID(), job.id(), "KNOWLEDGE_INGESTION_REQUESTED_RECOVERY_" + UUID.randomUUID(), Timestamp.from(now));
+            }
+        });
+    }
+
+    private record ExpiredJob(UUID id, UUID versionId) {}
+}

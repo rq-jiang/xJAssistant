@@ -15,6 +15,18 @@ services:
       timeout: 5s
       retries: 10
 
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - support-chat-ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
   postgres:
     image: pgvector/pgvector:1.0.0-pg17-trixie
     environment:
@@ -54,6 +66,7 @@ services:
       RABBITMQ_PORT: 5672
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-support_chat}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-support_chat_dev}
+      OLLAMA_BASE_URL: http://ollama:11434
     expose:
       - "8080"
     volumes:
@@ -63,8 +76,11 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      ollama:
+        condition: service_healthy
 
 volumes:
   support-chat-postgres:
   support-chat-rabbitmq:
+  support-chat-ollama:
   knowledge-files:
