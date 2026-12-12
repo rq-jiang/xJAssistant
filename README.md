@@ -28,3 +28,10 @@ Vue 3 → Spring Cloud Gateway（JWT 校验）→ Spring Boot Chat API（JWT 校
 - 本地开发有默认 JWT 密钥，**仅供本地使用**。部署时必须为网关与聊天 API 配置一致的 `JWT_SECRET`（至少 32 字节的 Base64 值），并单独配置数据库口令。HS256 密钥仅用于此单体项目的初始部署；若之后拆分服务，应改用非对称签名与密钥轮换。
 
 Flyway 首次启动时创建用户、会话和消息表。迁移脚本位于 `src/main/resources/db/migration`；Hibernate 仅校验结构，不自动改表。
+
+## 知识入库基础
+
+- PostgreSQL 使用 `pgvector/pgvector` 镜像；Flyway 建立知识库、文档、版本、入库任务、片段和向量表。
+- 原始文件通过 `DocumentObjectStore` 接口存取；本地实现写入 `./data/knowledge-objects`，Docker Compose 使用持久卷挂载该目录。
+- 当前阶段完成数据模型和存储抽象。上传 API、解析/切分工作流和 Embedding 生成会分阶段增加。
+- 向量列暂不固定维度；Embedding 模型确定后再按实际维度加 ANN 索引。

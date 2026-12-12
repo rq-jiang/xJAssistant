@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:17-alpine
+    image: pgvector/pgvector:1.0.0-pg17-trixie
     environment:
       POSTGRES_DB: support_chat
       POSTGRES_USER: support_chat
@@ -34,9 +34,12 @@ services:
       JWT_SECRET: ${JWT_SECRET:-ZGV2LW9ubHktc3VwcG9ydC1jaGF0LWtleS1yZXBsYWNlLWJlZm9yZS1kZXBsb3ltZW50}
     expose:
       - "8080"
+    volumes:
+      - knowledge-files:/app/data/knowledge-objects
     depends_on:
       postgres:
         condition: service_healthy
 
 volumes:
   support-chat-postgres:
+  knowledge-files:
