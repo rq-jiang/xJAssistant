@@ -56,6 +56,13 @@ button, textarea { font: inherit; }
 .message-author { color: #77877b; font-size: 11px; margin-bottom: 6px; }
 .message-body { max-width: 88%; color: #34443a; font-size: 13px; line-height: 1.85; white-space: pre-wrap; overflow-wrap: anywhere; }
 .message-row.user .message-body { padding: 10px 15px; border: 1px solid #dce7dc; border-radius: 15px 15px 4px 15px; background: #e8f0e7; color: #2c4637; }
+.message-citations { width: min(88%, 520px); margin-top: 12px; padding: 11px 13px; border: 1px solid #e5ebe3; border-radius: 11px; background: #f8faf7; }
+.citation-heading { margin-bottom: 7px; color: #718174; font-size: 10px; font-weight: 600; letter-spacing: .04em; }
+.citation-item + .citation-item { margin-top: 9px; padding-top: 8px; border-top: 1px solid #e8ede6; }
+.citation-item strong,.citation-item span,.citation-item small { display: block; }
+.citation-item strong { color: #46594b; font-size: 10px; font-weight: 600; }
+.citation-item span { margin-top: 3px; color: #7f8c80; font-size: 9px; }
+.citation-item small { margin-top: 4px; color: #818b81; font-size: 9px; line-height: 1.55; white-space: pre-wrap; }
 .typing { display: flex; gap: 4px; padding: 8px 0; }
 .typing i { width: 5px; height: 5px; border-radius: 50%; background: #72927a; animation: pulse .7s infinite alternate; }
 .typing i:nth-child(2) { animation-delay: .2s; }.typing i:nth-child(3) { animation-delay: .4s; }
@@ -143,6 +150,7 @@ button, textarea { font: inherit; }
   .welcome-note { margin-top: 24px; font-size: 10px; }
   .message-list { gap: 22px; padding-top: 12px; }
   .message-body { max-width: 94%; font-size: 13px; line-height: 1.75; }
+  .message-citations { width: 94%; }
   .message-row.user .message-body { padding: 9px 12px; }
   .composer-area { width: calc(100% - 20px); padding: 8px 0 calc(10px + env(safe-area-inset-bottom)); }
   .composer { min-height: 82px; border-radius: 14px; padding: 11px 10px 8px 14px; }

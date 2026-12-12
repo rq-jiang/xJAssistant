@@ -271,6 +271,14 @@ onMounted(async () => {
         >
           <div v-if="message.role === 'assistant'" class="message-author">客服助手</div>
           <div class="message-body">{{ message.content }}</div>
+          <div v-if="message.role === 'assistant' && message.citations?.length" class="message-citations">
+            <div class="citation-heading">参考资料</div>
+            <div v-for="(citation, index) in message.citations" :key="`${citation.documentId}-${citation.chunkIndex}`" class="citation-item">
+              <strong>[{{ index + 1 }}] {{ citation.documentTitle }}</strong>
+              <span v-if="citation.sectionPath">{{ citation.sectionPath }}</span>
+              <small>{{ citation.excerpt }}</small>
+            </div>
+          </div>
         </article>
         <article v-if="busy" class="message-row assistant">
           <div class="message-author">客服助手</div>
