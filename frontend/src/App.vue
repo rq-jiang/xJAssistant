@@ -23,6 +23,19 @@ const knowledgeForm = ref({ name: '', description: '' })
 const uploadFile = ref(null)
 const knowledgeBusy = ref(false)
 
+function documentStatusClass(doc) {
+  const status = doc.jobStatus || doc.versionStatus || 'QUEUED'
+  return status === 'SUCCEEDED' || status === 'READY' || status === 'PUBLISHED' ? 'completed' : status.toLowerCase()
+}
+
+function documentStatusLabel(doc) {
+  const status = doc.jobStatus || doc.versionStatus || 'QUEUED'
+  if (status === 'PROCESSING') {
+    return ({ PARSE: '解析中', CHUNK: '切片中', EMBED: '向量化中', INDEX: '索引中' })[doc.stage] || '处理中'
+  }
+  return ({ QUEUED: '排队中', SUCCEEDED: '已完成', READY: '可检索', PUBLISHED: '已发布', FAILED: '入库失败', UPLOADED: '待处理' })[status] || status
+}
+
 function setView(next) {
   view.value = next
   history.replaceState({}, '', next === 'knowledge' ? '/knowledge' : '/')
@@ -107,6 +120,10 @@ async function loadKnowledgeBases() {
 async function loadDocuments() {
   if (!selectedKnowledgeBaseId.value) { documents.value = []; return }
   documents.value = await api(`/api/admin/knowledge-bases/${selectedKnowledgeBaseId.value}/documents`)
+}
+
+async function refreshDocuments() {
+  try { await loadDocuments() } catch (e) { error.value = e.message }
 }
 
 async function createKnowledgeBase() {
@@ -206,7 +223,7 @@ onMounted(async () => {
         <div v-if="error" class="error-message">{{ error }}</div>
         <div class="knowledge-layout">
           <aside class="knowledge-sidebar"><div class="panel-caption">我的知识库 <span>{{ knowledgeBases.length }}</span></div><button v-for="base in knowledgeBases" :key="base.id" class="knowledge-item" :class="{ selected: selectedKnowledgeBaseId === base.id }" @click="selectedKnowledgeBaseId = base.id; loadDocuments()"><strong>{{ base.name }}</strong><small>{{ base.description || '暂无描述' }}</small></button><div v-if="!knowledgeBases.length" class="empty-hint">还没有知识库，先创建一个吧。</div></aside>
-          <div class="knowledge-content"><template v-if="selectedKnowledgeBaseId"><div class="document-toolbar"><div><h2>{{ knowledgeBases.find(item => item.id === selectedKnowledgeBaseId)?.name }}</h2><p>{{ documents.length }} 份文档</p></div><label class="upload-action">{{ knowledgeBusy ? '处理中…' : '上传文档' }}<input id="knowledge-file" type="file" accept=".pdf,.docx,.txt,.md" :disabled="knowledgeBusy" @change="uploadFile = $event.target.files?.[0] || null; uploadFile && uploadDocument()" /></label></div><div v-if="documents.length" class="document-list"><article v-for="doc in documents" :key="doc.id" class="document-row"><div class="file-mark">▤</div><div class="document-info"><strong>{{ doc.title }}</strong><small>版本 {{ doc.latestVersion || 1 }} · 更新于 {{ new Date(doc.updatedAt).toLocaleDateString('zh-CN') }}</small></div><span class="job-status" :class="(doc.jobStatus || doc.versionStatus || 'queued').toLowerCase()">{{ doc.jobStatus || doc.versionStatus || 'QUEUED' }}</span></article></div><div v-else class="knowledge-empty"><div class="empty-symbol">▤</div><strong>还没有文档</strong><span>上传 PDF、DOCX、TXT 或 Markdown 文件开始入库</span><label class="secondary-action">选择文件<input type="file" accept=".pdf,.docx,.txt,.md" :disabled="knowledgeBusy" @change="uploadFile = $event.target.files?.[0] || null; uploadFile && uploadDocument()" /></label></div></template><div v-else class="knowledge-empty"><strong>选择一个知识库</strong><span>或先创建新的知识库</span></div></div>
+          <div class="knowledge-content"><template v-if="selectedKnowledgeBaseId"><div class="document-toolbar"><div><h2>{{ knowledgeBases.find(item => item.id === selectedKnowledgeBaseId)?.name }}</h2><p>{{ documents.length }} 份文档</p></div><div class="document-actions"><button class="secondary-action" type="button" @click="refreshDocuments">刷新状态</button><label class="upload-action">{{ knowledgeBusy ? '处理中…' : '上传文档' }}<input id="knowledge-file" type="file" accept=".pdf,.docx,.txt,.md" :disabled="knowledgeBusy" @change="uploadFile = $event.target.files?.[0] || null; uploadFile && uploadDocument()" /></label></div></div><div v-if="documents.length" class="document-list"><article v-for="doc in documents" :key="doc.id" class="document-row"><div class="file-mark">▤</div><div class="document-info"><strong>{{ doc.title }}</strong><small>版本 {{ doc.latestVersion || 1 }} · 更新于 {{ new Date(doc.updatedAt).toLocaleDateString('zh-CN') }}</small><small v-if="doc.lastError" class="document-error">{{ doc.lastError }}</small></div><span class="job-status" :class="documentStatusClass(doc)" :title="doc.lastError || ''">{{ documentStatusLabel(doc) }}</span></article></div><div v-else class="knowledge-empty"><div class="empty-symbol">▤</div><strong>还没有文档</strong><span>上传 PDF、DOCX、TXT 或 Markdown 文件开始入库</span><label class="secondary-action">选择文件<input type="file" accept=".pdf,.docx,.txt,.md" :disabled="knowledgeBusy" @change="uploadFile = $event.target.files?.[0] || null; uploadFile && uploadDocument()" /></label></div></template><div v-else class="knowledge-empty"><strong>选择一个知识库</strong><span>或先创建新的知识库</span></div></div>
         </div>
       </section>
     </template>
