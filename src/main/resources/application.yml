@@ -82,6 +82,16 @@ app:
     admin:
       username: ${APP_ADMIN_USERNAME:}
       password: ${APP_ADMIN_PASSWORD:}
+  rag:
+    enabled: ${RAG_ENABLED:true}
+    retrieval:
+      top-k: ${RAG_RETRIEVAL_TOP_K:6}
+      min-score: ${RAG_RETRIEVAL_MIN_SCORE:0.35}
+    generation:
+      provider: ${RAG_GENERATION_PROVIDER:ollama}
+      model: ${RAG_GENERATION_MODEL:qwen3.5:4b}
+      temperature: ${RAG_GENERATION_TEMPERATURE:0.2}
+      timeout: ${RAG_GENERATION_TIMEOUT:180s}
 info:
   app:
     name: Enterprise Support Chat

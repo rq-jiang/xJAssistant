@@ -2,6 +2,7 @@ package com.acme.support.api;
 
 import com.acme.support.application.ChatService;
 import com.acme.support.domain.ChatMessage;
+import com.acme.support.domain.AnswerCitation;
 import com.acme.support.domain.ChatSession;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -24,7 +25,7 @@ public class ChatController {
     @PostMapping("/sessions") @ResponseStatus(HttpStatus.CREATED) public SessionView create(@AuthenticationPrincipal Jwt jwt) { return SessionView.from(service.create(userId(jwt), tenantId(jwt))); }
     @GetMapping("/sessions/{id}") public SessionView get(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) { return SessionView.from(service.get(id, userId(jwt))); }
     @PostMapping("/sessions/{id}/messages") public SessionView send(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody SendMessage request) {
-        return SessionView.from(service.send(id, userId(jwt), request.content().trim()));
+        return SessionView.from(service.send(id, userId(jwt), tenantId(jwt), request.content().trim()));
     }
     @DeleteMapping("/sessions/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void delete(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) { service.delete(id, userId(jwt)); }
 
@@ -32,8 +33,8 @@ public class ChatController {
     private UUID tenantId(Jwt jwt) { return UUID.fromString(jwt.getClaimAsString("tenant_id")); }
 
     public record SendMessage(@NotBlank @Size(max = 4000) String content) {}
-    public record MessageView(UUID id, String role, String content, Instant createdAt) {
-        static MessageView from(ChatMessage message) { return new MessageView(message.id(), message.role().name().toLowerCase(), message.content(), message.createdAt()); }
+    public record MessageView(UUID id, String role, String content, Instant createdAt, List<AnswerCitation> citations) {
+        static MessageView from(ChatMessage message) { return new MessageView(message.id(), message.role().name().toLowerCase(), message.content(), message.createdAt(), message.citations()); }
     }
     public record SessionView(UUID id, String title, Instant createdAt, Instant updatedAt, List<MessageView> messages) {
         static SessionView from(ChatSession s) { return new SessionView(s.id(), s.title(), s.createdAt(), s.updatedAt(), s.messages().stream().map(MessageView::from).toList()); }

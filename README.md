@@ -35,11 +35,16 @@ Flyway 首次启动时创建用户、会话和消息表。迁移脚本位于 `sr
 
 - PostgreSQL 使用 `pgvector/pgvector` 镜像；Flyway 建立知识库、文档、版本、入库任务、片段和向量表。
 - 原始文件通过 `DocumentObjectStore` 接口存取；本地实现写入 `./data/knowledge-objects`，Docker Compose 使用持久卷挂载该目录。
-- 当前阶段完成数据模型和存储抽象。上传 API、解析/切分工作流和 Embedding 生成会分阶段增加。
 - 向量列暂不固定维度；Embedding 模型确定后再按实际维度加 ANN 索引。
-- 管理 API 位于 `/api/admin/knowledge-bases`，仅管理员 JWT 可访问。支持创建知识库、上传 PDF/DOCX/TXT/Markdown、上传新版本、查看文档与任务状态。
+- 管理 API 位于 `/api/admin/knowledge-bases`，仅管理员 JWT 可访问。支持创建知识库、上传 PDF/DOCX/TXT/Markdown、上传新版本、查看入库任务并发布处理完成的版本。
 - 文档入库成功后状态为“待发布”；管理员在知识库管理页发布 `READY` 版本后，版本才会成为用户问答可检索的当前版本。更新版本处理期间，原已发布版本继续有效，直到新版本发布替换。
-- 知识入库任务通过 PostgreSQL 事务发件箱可靠投递到 RabbitMQ `knowledge.ingestion` 队列；RabbitMQ 未启动时，发件箱会保留事件并持续重试。当前解析工作器尚未实现，消息会留在持久队列等待后续解析、切片和向量化消费者接入。管理控制台可在 `http://localhost:15672` 查看队列（本地默认账号 `support_chat`，密码 `support_chat_dev`）。
+- 知识入库任务通过 PostgreSQL 事务发件箱可靠投递到 RabbitMQ `knowledge.ingestion` 队列；RabbitMQ 未启动时，发件箱会保留事件并持续重试。消费者使用 Apache Tika 解析、切片并调用 Embedding 模型，将片段和向量存入 PostgreSQL/pgvector。管理控制台可在 `http://localhost:15672` 查看队列（本地默认账号 `support_chat`，密码 `support_chat_dev`）。
 - 本地开发启动依赖：`docker compose up -d postgres rabbitmq`。IDEA 直接启动 Java 后端时，RabbitMQ 默认连接 `localhost:5672`；通过 Compose 启动后端时使用 `rabbitmq:5672`。默认凭据仅用于本地开发，部署时请设置 `RABBITMQ_USERNAME` 和 `RABBITMQ_PASSWORD`。
 - 入库消费者使用 Apache Tika 3.4.0 按真实内容识别并解析 PDF、DOCX、TXT、Markdown；按标题/段落和 1200 字符目标长度切片，默认重叠 120 字符。切片通过 Ollama `bge-m3` 批量生成 1024 维向量，和文本块一起保存到 pgvector。扫描 PDF 没有可提取文字时会将任务标记为失败并提示需要 OCR；OCR 尚未接入。
 - macOS 本地运行可执行 `brew install ollama`、`brew services start ollama`、`ollama pull bge-m3`。IDEA 启动后端默认访问 `http://localhost:11434`；也可使用 Compose 中的 Ollama 服务（`docker compose up -d ollama`，首次启动后运行 `docker compose exec ollama ollama pull bge-m3`）。Rabbit 消费者会等到配置的 Embedding 模型出现在 Ollama `/api/tags` 后才启动，避免模型未就绪时把待处理任务错误消费掉。
+
+## RAG 问答
+
+- 聊天请求使用当前用户 JWT 的租户 ID，只检索该租户下知识库中已发布版本的片段；默认用 BGE-M3 生成查询向量，并以 pgvector 精确相似度取前 6 条，低于 `RAG_RETRIEVAL_MIN_SCORE` 的结果不送入模型。
+- 找到相关资料后，Ollama 聊天模型根据片段生成回答并标注 `[1]` 等引用号；来源标题、章节及摘录会随消息保存，重新打开会话仍可查看。无足够相关资料时系统直接提示转人工，不请求模型编造答案。
+- 默认生成模型为 `qwen3.5:4b`，首次使用需执行 `ollama pull qwen3.5:4b`；可用 `RAG_GENERATION_MODEL` 更换模型，并通过 `RAG_RETRIEVAL_TOP_K`、`RAG_RETRIEVAL_MIN_SCORE` 调整召回范围和最低相似度。若本地仅安装 BGE-M3，聊天模型仍不可用。
