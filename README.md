@@ -26,6 +26,7 @@ Vue 3 → Spring Cloud Gateway（JWT 校验）→ Spring Boot Chat API（JWT 校
 - 令牌默认有效期 2 小时。用户 ID 和租户 ID 从已验证的令牌中读取，客户端不能指定其他用户的会话。
 - Vue 将令牌保存在当前标签页的 `sessionStorage`，退出时清除。
 - 本地开发有默认 JWT 密钥，**仅供本地使用**。部署时必须为网关与聊天 API 配置一致的 `JWT_SECRET`（至少 32 字节的 Base64 值），并单独配置数据库口令。HS256 密钥仅用于此单体项目的初始部署；若之后拆分服务，应改用非对称签名与密钥轮换。
+- 普通注册账号默认是 `USER`。首次初始化管理员时，通过 `APP_ADMIN_USERNAME` 和 `APP_ADMIN_PASSWORD` 环境变量指定账户；新账号会被创建为管理员，已存在账号会被提升为管理员。初始管理员创建后建议移除密码环境变量并重启。
 
 Flyway 首次启动时创建用户、会话和消息表。迁移脚本位于 `src/main/resources/db/migration`；Hibernate 仅校验结构，不自动改表。
 
@@ -35,3 +36,4 @@ Flyway 首次启动时创建用户、会话和消息表。迁移脚本位于 `sr
 - 原始文件通过 `DocumentObjectStore` 接口存取；本地实现写入 `./data/knowledge-objects`，Docker Compose 使用持久卷挂载该目录。
 - 当前阶段完成数据模型和存储抽象。上传 API、解析/切分工作流和 Embedding 生成会分阶段增加。
 - 向量列暂不固定维度；Embedding 模型确定后再按实际维度加 ANN 索引。
+- 管理 API 位于 `/api/admin/knowledge-bases`，仅管理员 JWT 可访问。支持创建知识库、上传 PDF/DOCX/TXT/Markdown、上传新版本、查看文档与任务状态；当前上传任务进入 `QUEUED`，等待后续解析工作器实现。

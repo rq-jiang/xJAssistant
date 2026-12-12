@@ -11,6 +11,10 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 21MB
   security:
     jwt:
       # Local development default only. Always override JWT_SECRET in deployed environments.
@@ -30,6 +34,13 @@ management:
     health:
       probes:
         enabled: true
+app:
+  knowledge:
+    upload:
+      max-size: ${KNOWLEDGE_MAX_FILE_SIZE:20971520}
+    admin:
+      username: ${APP_ADMIN_USERNAME:}
+      password: ${APP_ADMIN_PASSWORD:}
 info:
   app:
     name: Enterprise Support Chat

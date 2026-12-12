@@ -32,6 +32,8 @@ services:
       DATABASE_USERNAME: support_chat
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:-support_chat_dev}
       JWT_SECRET: ${JWT_SECRET:-ZGV2LW9ubHktc3VwcG9ydC1jaGF0LWtleS1yZXBsYWNlLWJlZm9yZS1kZXBsb3ltZW50}
+      APP_ADMIN_USERNAME: ${APP_ADMIN_USERNAME:-}
+      APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:-}
     expose:
       - "8080"
     volumes:

@@ -1,0 +1,188 @@
+package com.acme.support.knowledge.application;
+
+import com.acme.support.knowledge.storage.DocumentObjectStore;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.multipart.MultipartFile;
+import java.io.IOException;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+@Service
+public class KnowledgeAdminService {
+    private final JdbcTemplate jdbc;
+    private final DocumentObjectStore objectStore;
+    private final TransactionTemplate transactions;
+    private final long maxFileSize;
+
+    public KnowledgeAdminService(JdbcTemplate jdbc, DocumentObjectStore objectStore,
+                                 TransactionTemplate transactions,
+                                 @Value("${app.knowledge.upload.max-size}") long maxFileSize) {
+        this.jdbc=jdbc; this.objectStore=objectStore; this.transactions=transactions; this.maxFileSize=maxFileSize;
+    }
+
+    public KnowledgeBaseView createKnowledgeBase(UUID tenantId, UUID userId, String name, String description) {
+        String normalized=name.trim();
+        if (normalized.isBlank()) throw new KnowledgeInputException("知识库名称不能为空");
+        UUID id=UUID.randomUUID(); Instant now=Instant.now();
+        try {
+            jdbc.update("""
+                    INSERT INTO knowledge_base(id, tenant_id, name, description, created_by, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """, id, tenantId, normalized, description == null ? null : description.trim(), userId, now, now);
+        } catch (org.springframework.dao.DuplicateKeyException ex) {
+            throw new KnowledgeInputException("该知识库名称已存在");
+        }
+        return new KnowledgeBaseView(id, normalized, description, now, now);
+    }
+
+    public List<KnowledgeBaseView> listKnowledgeBases(UUID tenantId) {
+        return jdbc.query("""
+                SELECT id, name, description, created_at, updated_at FROM knowledge_base
+                WHERE tenant_id=? ORDER BY created_at DESC
+                """, (rs, row) -> new KnowledgeBaseView(rs.getObject("id", UUID.class), rs.getString("name"),
+                rs.getString("description"), rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant()), tenantId);
+    }
+
+    public List<DocumentView> listDocuments(UUID tenantId, UUID knowledgeBaseId) {
+        requireKnowledgeBase(tenantId, knowledgeBaseId);
+        return jdbc.query("""
+                SELECT d.id, d.title, d.updated_at, v.version_number, v.status AS version_status,
+                       j.id AS job_id, j.status AS job_status, j.stage, j.attempt_count, j.last_error
+                FROM knowledge_document d
+                LEFT JOIN LATERAL (
+                    SELECT id, version_number, status FROM knowledge_document_version
+                    WHERE document_id=d.id ORDER BY version_number DESC LIMIT 1
+                ) v ON TRUE
+                LEFT JOIN LATERAL (
+                    SELECT id, status, stage, attempt_count, last_error FROM knowledge_ingestion_job
+                    WHERE document_version_id=(SELECT id FROM knowledge_document_version WHERE document_id=d.id ORDER BY version_number DESC LIMIT 1)
+                    ORDER BY created_at DESC LIMIT 1
+                ) j ON TRUE
+                WHERE d.tenant_id=? AND d.knowledge_base_id=? AND d.archived_at IS NULL
+                ORDER BY d.updated_at DESC
+                """, (rs, row) -> new DocumentView(rs.getObject("id", UUID.class), rs.getString("title"),
+                rs.getTimestamp("updated_at").toInstant(), (Integer) rs.getObject("version_number"), rs.getString("version_status"),
+                rs.getObject("job_id", UUID.class), rs.getString("job_status"), rs.getString("stage"),
+                (Integer) rs.getObject("attempt_count"), rs.getString("last_error")), tenantId, knowledgeBaseId);
+    }
+
+    public IngestionJobView uploadDocument(UUID tenantId, UUID userId, UUID knowledgeBaseId, MultipartFile file) {
+        return saveUpload(tenantId, userId, knowledgeBaseId, null, file);
+    }
+
+    public IngestionJobView uploadVersion(UUID tenantId, UUID userId, UUID knowledgeBaseId, UUID documentId, MultipartFile file) {
+        return saveUpload(tenantId, userId, knowledgeBaseId, documentId, file);
+    }
+
+    public IngestionJobView getJob(UUID tenantId, UUID jobId) {
+        IngestionJobView job=jdbc.query("""
+                SELECT j.id, j.document_version_id, j.status, j.stage, j.attempt_count, j.last_error,
+                       j.created_at, j.started_at, j.finished_at
+                FROM knowledge_ingestion_job j
+                JOIN knowledge_document_version v ON v.id=j.document_version_id
+                JOIN knowledge_document d ON d.id=v.document_id
+                WHERE j.id=? AND d.tenant_id=?
+                """, rs -> rs.next() ? new IngestionJobView(rs.getObject("id", UUID.class),
+                rs.getObject("document_version_id", UUID.class), rs.getString("status"), rs.getString("stage"),
+                rs.getInt("attempt_count"), rs.getString("last_error"), instant(rs, "created_at"), instant(rs, "started_at"), instant(rs, "finished_at")) : null,
+                jobId, tenantId);
+        if (job==null) throw new KnowledgeNotFoundException("找不到该入库任务");
+        return job;
+    }
+
+    private IngestionJobView saveUpload(UUID tenantId, UUID userId, UUID knowledgeBaseId, UUID existingDocumentId, MultipartFile file) {
+        validateFile(file);
+        requireKnowledgeBase(tenantId, knowledgeBaseId);
+        if (existingDocumentId != null && jdbc.queryForObject("SELECT count(*) FROM knowledge_document WHERE id=? AND knowledge_base_id=? AND tenant_id=? AND archived_at IS NULL",
+                Integer.class, existingDocumentId, knowledgeBaseId, tenantId) == 0) throw new KnowledgeNotFoundException("找不到该文档");
+
+        String suppliedName=file.getOriginalFilename() == null ? "document" : file.getOriginalFilename().replace('\\', '/');
+        final String originalName=suppliedName.substring(suppliedName.lastIndexOf('/')+1);
+        String extension=extension(originalName);
+        String contentType=switch (extension) {
+            case "pdf" -> "application/pdf";
+            case "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+            case "txt" -> "text/plain";
+            case "md" -> "text/markdown";
+            default -> throw new KnowledgeInputException("仅支持 PDF、DOCX、TXT 和 Markdown 文件");
+        };
+        UUID documentId=existingDocumentId == null ? UUID.randomUUID() : existingDocumentId;
+        UUID versionId=UUID.randomUUID(); UUID jobId=UUID.randomUUID();
+        String objectKey=tenantId+"/"+knowledgeBaseId+"/"+documentId+"/"+versionId+"."+extension;
+        MessageDigest digest=sha256();
+        try (var input=new DigestInputStream(file.getInputStream(), digest)) {
+            objectStore.put(objectKey, input);
+        } catch (IOException ex) { throw new KnowledgeInputException("文件保存失败，请重试"); }
+        String checksum=HexFormat.of().formatHex(digest.digest());
+        Instant now=Instant.now(); String title=existingDocumentId == null ? titleFromFilename(originalName) : null;
+        try {
+            return transactions.execute(status -> {
+                if (existingDocumentId == null) {
+                    jdbc.update("INSERT INTO knowledge_document(id, knowledge_base_id, tenant_id, title, created_by, created_at, updated_at) VALUES(?,?,?,?,?,?,?)",
+                            documentId, knowledgeBaseId, tenantId, title, userId, now, now);
+                } else {
+                    jdbc.update("UPDATE knowledge_document SET updated_at=? WHERE id=? AND tenant_id=?", now, documentId, tenantId);
+                }
+                Integer latest=jdbc.queryForObject("SELECT COALESCE(MAX(version_number),0) FROM knowledge_document_version WHERE document_id=?", Integer.class, documentId);
+                int version=latest+1;
+                jdbc.update("""
+                        INSERT INTO knowledge_document_version(id, document_id, version_number, original_filename, content_type,
+                          object_key, sha256, size_bytes, status, uploaded_by, created_at)
+                        VALUES(?,?,?,?,?,?,?,?,?,?,?)
+                        """, versionId, documentId, version, originalName, contentType, objectKey, checksum, file.getSize(), "QUEUED", userId, now);
+                jdbc.update("INSERT INTO knowledge_ingestion_job(id, document_version_id, status, stage, attempt_count, created_at) VALUES(?,?,?,?,?,?)",
+                        jobId, versionId, "QUEUED", "PARSE", 0, now);
+                return new IngestionJobView(jobId, versionId, "QUEUED", "PARSE", 0, null, now, null, null);
+            });
+        } catch (RuntimeException ex) {
+            try { objectStore.delete(objectKey); } catch (IOException cleanup) { ex.addSuppressed(cleanup); }
+            throw ex;
+        }
+    }
+
+    private void validateFile(MultipartFile file) {
+        if (file == null || file.isEmpty()) throw new KnowledgeInputException("请选择一个非空文件");
+        if (file.getSize()>maxFileSize) throw new KnowledgeInputException("文件不能超过 "+(maxFileSize/(1024*1024))+" MB");
+        String filename=file.getOriginalFilename();
+        if (filename == null || !List.of("pdf","docx","txt","md").contains(extension(filename))) {
+            throw new KnowledgeInputException("仅支持 PDF、DOCX、TXT 和 Markdown 文件");
+        }
+    }
+    private String extension(String filename) {
+        int dot=filename.lastIndexOf('.');
+        return dot<0 ? "" : filename.substring(dot+1).toLowerCase(Locale.ROOT);
+    }
+    private String titleFromFilename(String filename) {
+        int dot=filename.lastIndexOf('.');
+        String title=dot>0 ? filename.substring(0,dot) : filename;
+        return title.length()>300 ? title.substring(0,300) : title;
+    }
+    private void requireKnowledgeBase(UUID tenantId, UUID knowledgeBaseId) {
+        Integer count=jdbc.queryForObject("SELECT count(*) FROM knowledge_base WHERE id=? AND tenant_id=?", Integer.class, knowledgeBaseId, tenantId);
+        if (count==null || count==0) throw new KnowledgeNotFoundException("找不到该知识库");
+    }
+    private MessageDigest sha256() {
+        try { return MessageDigest.getInstance("SHA-256"); }
+        catch (NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
+    }
+    private static Instant instant(java.sql.ResultSet rs, String column) throws java.sql.SQLException {
+        var value=rs.getTimestamp(column); return value==null ? null : value.toInstant();
+    }
+
+    public record KnowledgeBaseView(UUID id, String name, String description, Instant createdAt, Instant updatedAt) {}
+    public record DocumentView(UUID id, String title, Instant updatedAt, Integer latestVersion, String versionStatus,
+                               UUID latestJobId, String jobStatus, String stage, Integer attemptCount, String lastError) {}
+    public record IngestionJobView(UUID id, UUID documentVersionId, String status, String stage, int attemptCount,
+                                   String lastError, Instant createdAt, Instant startedAt, Instant finishedAt) {}
+    public static class KnowledgeInputException extends RuntimeException { public KnowledgeInputException(String message) { super(message); } }
+    public static class KnowledgeNotFoundException extends RuntimeException { public KnowledgeNotFoundException(String message) { super(message); } }
+}

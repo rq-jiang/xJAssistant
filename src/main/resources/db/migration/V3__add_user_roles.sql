@@ -1,0 +1,3 @@
+ALTER TABLE app_user
+    ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'USER'
+    CHECK (role IN ('USER', 'ADMIN'));

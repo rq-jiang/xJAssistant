@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.time.Duration;
 import java.util.UUID;
+import java.util.Locale;
 
 @Service
 public class AuthService {
@@ -31,7 +32,7 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(String username, String password) {
-        String normalized = username.trim().toLowerCase();
+        String normalized = username.trim().toLowerCase(Locale.ROOT);
         if (users.existsByUsername(normalized)) throw new AuthException("该用户名已被使用");
         UUID id = UUID.randomUUID();
         UserEntity user = users.save(new UserEntity(id, normalized, passwordEncoder.encode(password), id, Instant.now()));
@@ -51,11 +52,11 @@ public class AuthService {
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder().issuer(issuer).issuedAt(now).expiresAt(now.plus(ttl))
                 .subject(user.getId().toString()).claim("username", user.getUsername())
-                .claim("tenant_id", user.getTenantId().toString()).build();
+                .claim("tenant_id", user.getTenantId().toString()).claim("role", user.getRole()).build();
         String token = jwtEncoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
-        return new AuthResponse(token, "Bearer", ttl.toSeconds(), user.getId(), user.getUsername());
+        return new AuthResponse(token, "Bearer", ttl.toSeconds(), user.getId(), user.getUsername(), user.getRole());
     }
 
-    public record AuthResponse(String accessToken, String tokenType, long expiresIn, UUID userId, String username) {}
+    public record AuthResponse(String accessToken, String tokenType, long expiresIn, UUID userId, String username, String role) {}
     public static class AuthException extends RuntimeException { public AuthException(String message) { super(message); } }
 }
