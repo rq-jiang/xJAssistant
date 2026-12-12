@@ -5,18 +5,36 @@ const sessions = ref([])
 const currentId = ref(null)
 const currentSession = ref(null)
 const token = ref(sessionStorage.getItem('support-chat-token') || '')
+const userRole = ref(sessionStorage.getItem('support-chat-role') || '')
+const view = ref(location.pathname === '/knowledge' ? 'knowledge' : 'chat')
 const authMode = ref('login')
 const authForm = ref({ username: '', password: '' })
-const authenticated = computed(() => Boolean(token.value))
+const authenticated = computed(() => Boolean(token.value) && (view.value !== 'knowledge' || userRole.value === 'ADMIN'))
 const draft = ref('')
 const busy = ref(false)
 const error = ref('')
 const messagesEl = ref(null)
 const canSend = computed(() => draft.value.trim().length > 0 && !busy.value)
+const knowledgeBases = ref([])
+const selectedKnowledgeBaseId = ref('')
+const documents = ref([])
+const creatingKnowledgeBase = ref(false)
+const knowledgeForm = ref({ name: '', description: '' })
+const uploadFile = ref(null)
+const knowledgeBusy = ref(false)
+
+function setView(next) {
+  view.value = next
+  history.replaceState({}, '', next === 'knowledge' ? '/knowledge' : '/')
+  error.value = ''
+  if (token.value && next === 'knowledge' && userRole.value === 'ADMIN') loadKnowledgeBases()
+}
 
 async function api(path, options = {}) {
+  const headers = { ...(token.value ? { Authorization: `Bearer ${token.value}` } : {}), ...options.headers }
+  if (!(options.body instanceof FormData) && options.body !== undefined) headers['Content-Type'] = 'application/json'
   const response = await fetch(path, {
-    headers: { 'Content-Type': 'application/json', ...(token.value ? { Authorization: `Bearer ${token.value}` } : {}), ...options.headers },
+    headers,
     ...options,
   })
   if (!response.ok) {
@@ -54,16 +72,64 @@ async function authenticate() {
   error.value = ''
   try {
     const result = await api(`/api/auth/${authMode.value}`, { method: 'POST', body: JSON.stringify(authForm.value) })
+    if (view.value === 'knowledge' && result.role !== 'ADMIN') {
+      throw new Error('该账户没有知识库管理员权限，请使用管理员账户登录。')
+    }
     token.value = result.accessToken
+    userRole.value = result.role
     sessionStorage.setItem('support-chat-token', token.value)
-    sessions.value = await api('/api/sessions')
-    if (sessions.value.length) await openSession(sessions.value[0].id)
+    sessionStorage.setItem('support-chat-role', userRole.value)
+    if (view.value === 'knowledge') await loadKnowledgeBases()
+    else {
+      sessions.value = await api('/api/sessions')
+      if (sessions.value.length) await openSession(sessions.value[0].id)
+    }
   } catch (e) { error.value = e.message }
 }
 
 function logout() {
   sessionStorage.removeItem('support-chat-token')
+  sessionStorage.removeItem('support-chat-role')
   token.value = ''; currentId.value = null; currentSession.value = null; sessions.value = []
+  userRole.value = ''
+}
+
+async function loadKnowledgeBases() {
+  knowledgeBusy.value = true
+  try {
+    knowledgeBases.value = await api('/api/admin/knowledge-bases')
+    if (!knowledgeBases.value.some(item => item.id === selectedKnowledgeBaseId.value)) selectedKnowledgeBaseId.value = knowledgeBases.value[0]?.id || ''
+    await loadDocuments()
+  } catch (e) { error.value = e.message }
+  finally { knowledgeBusy.value = false }
+}
+
+async function loadDocuments() {
+  if (!selectedKnowledgeBaseId.value) { documents.value = []; return }
+  documents.value = await api(`/api/admin/knowledge-bases/${selectedKnowledgeBaseId.value}/documents`)
+}
+
+async function createKnowledgeBase() {
+  knowledgeBusy.value = true; error.value = ''
+  try {
+    const created = await api('/api/admin/knowledge-bases', { method: 'POST', body: JSON.stringify(knowledgeForm.value) })
+    knowledgeForm.value = { name: '', description: '' }; creatingKnowledgeBase.value = false
+    await loadKnowledgeBases(); selectedKnowledgeBaseId.value = created.id; await loadDocuments()
+  } catch (e) { error.value = e.message }
+  finally { knowledgeBusy.value = false }
+}
+
+async function uploadDocument() {
+  if (!uploadFile.value || !selectedKnowledgeBaseId.value) return
+  const body = new FormData(); body.append('file', uploadFile.value)
+  knowledgeBusy.value = true; error.value = ''
+  try {
+    await api(`/api/admin/knowledge-bases/${selectedKnowledgeBaseId.value}/documents`, { method: 'POST', body })
+    uploadFile.value = null
+    const input = document.querySelector('#knowledge-file'); if (input) input.value = ''
+    await loadDocuments()
+  } catch (e) { error.value = e.message }
+  finally { knowledgeBusy.value = false }
 }
 
 async function sendMessage() {
@@ -102,6 +168,11 @@ function handleKeydown(event) {
 
 onMounted(async () => {
   if (!token.value) return
+  if (view.value === 'knowledge') {
+    if (userRole.value !== 'ADMIN') { logout(); return }
+    try { await loadKnowledgeBases() } catch (e) { logout(); error.value = e.message }
+    return
+  }
   try {
     sessions.value = await api('/api/sessions')
     if (sessions.value.length) await openSession(sessions.value[0].id)
@@ -114,19 +185,32 @@ onMounted(async () => {
 
 <template>
   <main class="workspace">
-    <section v-if="!authenticated" class="auth-screen">
+    <section v-if="!token || (view === 'knowledge' && userRole !== 'ADMIN')" class="auth-screen">
       <form class="auth-card" @submit.prevent="authenticate">
-        <div class="auth-brand"><span class="brand-mark">C</span><span>专属企业服务</span></div>
-        <h1>{{ authMode === 'login' ? '欢迎回来' : '创建服务账户' }}</h1>
-        <p class="auth-subtitle">{{ authMode === 'login' ? '登录后继续您的服务咨询' : '注册后即可开始咨询' }}</p>
+        <div class="auth-brand"><span class="brand-mark">{{ view === 'knowledge' ? 'K' : 'C' }}</span><span>{{ view === 'knowledge' ? '企业知识管理' : '专属企业服务' }}</span></div>
+        <h1>{{ view === 'knowledge' ? '管理员登录' : (authMode === 'login' ? '欢迎回来' : '创建服务账户') }}</h1>
+        <p class="auth-subtitle">{{ view === 'knowledge' ? '仅管理员账户可进入知识库管理' : (authMode === 'login' ? '登录后继续您的服务咨询' : '注册后即可开始咨询') }}</p>
         <label>用户名<input v-model="authForm.username" autocomplete="username" minlength="3" maxlength="80" required /></label>
         <label>密码<input v-model="authForm.password" :autocomplete="authMode === 'login' ? 'current-password' : 'new-password'" type="password" minlength="8" maxlength="128" required /></label>
         <div v-if="error" class="error-message">{{ error }}</div>
-        <button class="auth-submit" type="submit">{{ authMode === 'login' ? '登录' : '注册并登录' }}</button>
-        <button class="auth-toggle" type="button" @click="authMode = authMode === 'login' ? 'register' : 'login'; error = ''">{{ authMode === 'login' ? '还没有账户？创建账户' : '已有账户？返回登录' }}</button>
+        <button class="auth-submit" type="submit">{{ view === 'knowledge' || authMode === 'login' ? '登录' : '注册并登录' }}</button>
+        <button v-if="view !== 'knowledge'" class="auth-toggle" type="button" @click="authMode = authMode === 'login' ? 'register' : 'login'; error = ''">{{ authMode === 'login' ? '还没有账户？创建账户' : '已有账户？返回登录' }}</button>
+        <button v-if="view === 'knowledge'" class="auth-toggle" type="button" @click="setView('chat')">返回客服问答</button>
       </form>
     </section>
-    <template v-else>
+    <template v-else-if="view === 'knowledge'">
+      <header class="topbar"><div class="conversation-name"><span class="brand-mark">K</span><span>知识库管理</span><span class="admin-badge">管理员</span></div><div class="topbar-actions"><button class="new-conversation" @click="setView('chat')">客服问答</button><button class="logout-button" @click="logout">退出</button></div></header>
+      <section class="knowledge-page">
+        <div class="knowledge-heading"><div><div class="welcome-kicker"><span></span> KNOWLEDGE CONSOLE</div><h1>企业知识库</h1><p>创建知识库并上传企业资料，查看每份文档的入库状态。</p></div><button class="primary-action" @click="creatingKnowledgeBase = !creatingKnowledgeBase">＋ 新建知识库</button></div>
+        <form v-if="creatingKnowledgeBase" class="knowledge-create" @submit.prevent="createKnowledgeBase"><label>知识库名称<input v-model="knowledgeForm.name" maxlength="120" placeholder="例如：产品与服务手册" required /></label><label>描述<textarea v-model="knowledgeForm.description" maxlength="2000" rows="2" placeholder="说明知识库适用的业务范围（选填）"></textarea></label><div class="form-actions"><button type="button" class="secondary-action" @click="creatingKnowledgeBase = false">取消</button><button class="primary-action" :disabled="knowledgeBusy">创建知识库</button></div></form>
+        <div v-if="error" class="error-message">{{ error }}</div>
+        <div class="knowledge-layout">
+          <aside class="knowledge-sidebar"><div class="panel-caption">我的知识库 <span>{{ knowledgeBases.length }}</span></div><button v-for="base in knowledgeBases" :key="base.id" class="knowledge-item" :class="{ selected: selectedKnowledgeBaseId === base.id }" @click="selectedKnowledgeBaseId = base.id; loadDocuments()"><strong>{{ base.name }}</strong><small>{{ base.description || '暂无描述' }}</small></button><div v-if="!knowledgeBases.length" class="empty-hint">还没有知识库，先创建一个吧。</div></aside>
+          <div class="knowledge-content"><template v-if="selectedKnowledgeBaseId"><div class="document-toolbar"><div><h2>{{ knowledgeBases.find(item => item.id === selectedKnowledgeBaseId)?.name }}</h2><p>{{ documents.length }} 份文档</p></div><label class="upload-action">{{ knowledgeBusy ? '处理中…' : '上传文档' }}<input id="knowledge-file" type="file" accept=".pdf,.docx,.txt,.md" :disabled="knowledgeBusy" @change="uploadFile = $event.target.files?.[0] || null; uploadFile && uploadDocument()" /></label></div><div v-if="documents.length" class="document-list"><article v-for="doc in documents" :key="doc.id" class="document-row"><div class="file-mark">▤</div><div class="document-info"><strong>{{ doc.title }}</strong><small>版本 {{ doc.latestVersion || 1 }} · 更新于 {{ new Date(doc.updatedAt).toLocaleDateString('zh-CN') }}</small></div><span class="job-status" :class="(doc.jobStatus || doc.versionStatus || 'queued').toLowerCase()">{{ doc.jobStatus || doc.versionStatus || 'QUEUED' }}</span></article></div><div v-else class="knowledge-empty"><div class="empty-symbol">▤</div><strong>还没有文档</strong><span>上传 PDF、DOCX、TXT 或 Markdown 文件开始入库</span><label class="secondary-action">选择文件<input type="file" accept=".pdf,.docx,.txt,.md" :disabled="knowledgeBusy" @change="uploadFile = $event.target.files?.[0] || null; uploadFile && uploadDocument()" /></label></div></template><div v-else class="knowledge-empty"><strong>选择一个知识库</strong><span>或先创建新的知识库</span></div></div>
+        </div>
+      </section>
+    </template>
+    <template v-else-if="view === 'chat'">
     <header class="topbar">
       <div class="conversation-name">
         <span class="brand-mark">C</span>
@@ -140,7 +224,7 @@ onMounted(async () => {
         </select>
         <span class="service-status"><i></i> 服务在线</span>
         <button class="new-conversation" type="button" @click="createSession"><span>＋</span> 新对话</button>
-        <button class="logout-button" type="button" @click="logout">退出</button>
+        <button v-if="userRole === 'ADMIN'" class="new-conversation" type="button" @click="setView('knowledge')">知识库</button><button class="logout-button" type="button" @click="logout">退出</button>
       </div>
     </header>
 
