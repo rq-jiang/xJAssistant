@@ -89,7 +89,7 @@ app:
       min-score: ${RAG_RETRIEVAL_MIN_SCORE:0.35}
     generation:
       provider: ${RAG_GENERATION_PROVIDER:ollama}
-      model: ${RAG_GENERATION_MODEL:qwen3.5:4b}
+      model: ${RAG_GENERATION_MODEL:qwen4}
       temperature: ${RAG_GENERATION_TEMPERATURE:0.2}
       timeout: ${RAG_GENERATION_TIMEOUT:180s}
 info:
