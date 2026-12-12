@@ -7,6 +7,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import java.time.Instant;
 import java.util.List;
@@ -18,13 +20,16 @@ public class ChatController {
     private final ChatService service;
     public ChatController(ChatService service) { this.service = service; }
 
-    @GetMapping("/sessions") public List<SessionView> sessions() { return service.sessions().stream().map(SessionView::from).toList(); }
-    @PostMapping("/sessions") @ResponseStatus(HttpStatus.CREATED) public SessionView create() { return SessionView.from(service.create()); }
-    @GetMapping("/sessions/{id}") public SessionView get(@PathVariable UUID id) { return SessionView.from(service.get(id)); }
-    @PostMapping("/sessions/{id}/messages") public SessionView send(@PathVariable UUID id, @Valid @RequestBody SendMessage request) {
-        return SessionView.from(service.send(id, request.content().trim()));
+    @GetMapping("/sessions") public List<SessionView> sessions(@AuthenticationPrincipal Jwt jwt) { return service.sessions(userId(jwt)).stream().map(SessionView::from).toList(); }
+    @PostMapping("/sessions") @ResponseStatus(HttpStatus.CREATED) public SessionView create(@AuthenticationPrincipal Jwt jwt) { return SessionView.from(service.create(userId(jwt), tenantId(jwt))); }
+    @GetMapping("/sessions/{id}") public SessionView get(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) { return SessionView.from(service.get(id, userId(jwt))); }
+    @PostMapping("/sessions/{id}/messages") public SessionView send(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody SendMessage request) {
+        return SessionView.from(service.send(id, userId(jwt), request.content().trim()));
     }
-    @DeleteMapping("/sessions/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void delete(@PathVariable UUID id) { service.delete(id); }
+    @DeleteMapping("/sessions/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void delete(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) { service.delete(id, userId(jwt)); }
+
+    private UUID userId(Jwt jwt) { return UUID.fromString(jwt.getSubject()); }
+    private UUID tenantId(Jwt jwt) { return UUID.fromString(jwt.getClaimAsString("tenant_id")); }
 
     public record SendMessage(@NotBlank @Size(max = 4000) String content) {}
     public record MessageView(UUID id, String role, String content, Instant createdAt) {

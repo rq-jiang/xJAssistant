@@ -3,6 +3,7 @@ package com.acme.support.application;
 import com.acme.support.domain.ChatMessage;
 import com.acme.support.domain.ChatSession;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -11,25 +12,24 @@ import java.util.UUID;
 public class ChatService {
     private final ChatSessionStore store;
     private final AnswerProvider answerProvider;
-    public ChatService(ChatSessionStore store, AnswerProvider answerProvider) { this.store = store; this.answerProvider = answerProvider; }
+    public ChatService(ChatSessionStore store, AnswerProvider answerProvider) { this.store=store; this.answerProvider=answerProvider; }
 
-    public List<ChatSession> sessions() { return store.findAll(); }
-    public ChatSession create() {
-        Instant now = Instant.now();
-        return store.save(new ChatSession(UUID.randomUUID(), "新对话", now, now));
+    public List<ChatSession> sessions(UUID ownerId) { return store.findAll(ownerId); }
+    public ChatSession create(UUID ownerId, UUID tenantId) {
+        Instant now=Instant.now();
+        return store.save(new ChatSession(UUID.randomUUID(), ownerId, tenantId, "新对话", now, now));
     }
-    public ChatSession get(UUID id) { return store.find(id).orElseThrow(() -> new SessionNotFoundException(id)); }
-    public ChatSession send(UUID id, String text) {
-        ChatSession session = get(id);
-        Instant now = Instant.now();
+    public ChatSession get(UUID id, UUID ownerId) { return store.find(id, ownerId).orElseThrow(() -> new SessionNotFoundException(id)); }
+    @Transactional
+    public ChatSession send(UUID id, UUID ownerId, String text) {
+        ChatSession session=get(id, ownerId);
+        Instant now=Instant.now();
         session.add(new ChatMessage(UUID.randomUUID(), ChatMessage.Role.USER, text, now));
-        if (session.messages().size() == 1) session.title(text.length() > 24 ? text.substring(0, 24) + "…" : text);
-        String answer = answerProvider.answer(text, session.messages());
+        if (session.messages().size()==1) session.title(text.length()>80 ? text.substring(0,80)+"…" : text);
+        String answer=answerProvider.answer(text, session.messages());
         session.add(new ChatMessage(UUID.randomUUID(), ChatMessage.Role.ASSISTANT, answer, Instant.now()));
         return store.save(session);
     }
-    public void delete(UUID id) { if (store.find(id).isEmpty()) throw new SessionNotFoundException(id); store.delete(id); }
-    public static class SessionNotFoundException extends RuntimeException {
-        public SessionNotFoundException(UUID id) { super("Chat session not found: " + id); }
-    }
+    public void delete(UUID id, UUID ownerId) { if (store.find(id, ownerId).isEmpty()) throw new SessionNotFoundException(id); store.delete(id, ownerId); }
+    public static class SessionNotFoundException extends RuntimeException { public SessionNotFoundException(UUID id) { super("Chat session not found: "+id); } }
 }

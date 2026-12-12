@@ -1,6 +1,22 @@
 spring:
   application:
     name: enterprise-support-chat
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/support_chat}
+    username: ${DATABASE_USERNAME:support_chat}
+    password: ${DATABASE_PASSWORD:support_chat_dev}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  security:
+    jwt:
+      # Local development default only. Always override JWT_SECRET in deployed environments.
+      secret: ${JWT_SECRET:ZGV2LW9ubHktc3VwcG9ydC1jaGF0LWtleS1yZXBsYWNlLWJlZm9yZS1kZXBsb3ltZW50}
+      issuer: ${JWT_ISSUER:enterprise-support-chat}
+      ttl: ${JWT_TTL:PT2H}
 server:
   port: ${PORT:8080}
   error:

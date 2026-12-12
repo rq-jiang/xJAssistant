@@ -1,0 +1,28 @@
+server:
+  port: ${GATEWAY_PORT:8081}
+spring:
+  application:
+    name: support-api-gateway
+  security:
+    jwt:
+      # Must match the backend secret. Local development default only.
+      secret: ${JWT_SECRET:ZGV2LW9ubHktc3VwcG9ydC1jaGF0LWtleS1yZXBsYWNlLWJlZm9yZS1kZXBsb3ltZW50}
+      issuer: ${JWT_ISSUER:enterprise-support-chat}
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: support-chat-api
+              uri: ${CHAT_API_URL:http://localhost:8080}
+              predicates:
+                - Path=/api/**,/actuator/health,/actuator/health/**
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true

@@ -1,0 +1,42 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: support_chat
+      POSTGRES_USER: support_chat
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-support_chat_dev}
+    ports:
+      - "5432:5432"
+    volumes:
+      - support-chat-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U support_chat -d support_chat"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api-gateway:
+    build: ./gateway
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-ZGV2LW9ubHktc3VwcG9ydC1jaGF0LWtleS1yZXBsYWNlLWJlZm9yZS1kZXBsb3ltZW50}
+      CHAT_API_URL: http://chat-api:8080
+    ports:
+      - "8081:8081"
+    depends_on:
+      - chat-api
+
+  chat-api:
+    build: .
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/support_chat
+      DATABASE_USERNAME: support_chat
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-support_chat_dev}
+      JWT_SECRET: ${JWT_SECRET:-ZGV2LW9ubHktc3VwcG9ydC1jaGF0LWtleS1yZXBsYWNlLWJlZm9yZS1kZXBsb3ltZW50}
+    expose:
+      - "8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  support-chat-postgres:

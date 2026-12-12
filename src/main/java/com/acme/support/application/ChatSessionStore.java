@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public interface ChatSessionStore {
     ChatSession save(ChatSession session);
-    Optional<ChatSession> find(UUID id);
-    List<ChatSession> findAll();
-    void delete(UUID id);
+    Optional<ChatSession> find(UUID id, UUID ownerId);
+    List<ChatSession> findAll(UUID ownerId);
+    void delete(UUID id, UUID ownerId);
 }

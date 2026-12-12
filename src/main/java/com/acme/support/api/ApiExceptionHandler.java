@@ -1,6 +1,7 @@
 package com.acme.support.api;
 
 import com.acme.support.application.ChatService;
+import com.acme.support.auth.AuthService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
@@ -8,6 +9,10 @@ import java.time.Instant;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+    @ExceptionHandler(AuthService.AuthException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public ApiError unauthorized(AuthService.AuthException ex) { return new ApiError("AUTHENTICATION_FAILED", ex.getMessage(), Instant.now()); }
+
     @ExceptionHandler(ChatService.SessionNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ApiError notFound(RuntimeException ex) { return new ApiError("SESSION_NOT_FOUND", ex.getMessage(), Instant.now()); }

@@ -1,0 +1,30 @@
+# 企业智能客服基础服务
+
+当前后端基础链路：
+
+```text
+Vue 3 → Spring Cloud Gateway（JWT 校验）→ Spring Boot Chat API（JWT 校验与用户隔离）→ PostgreSQL
+                                           └→ Flyway 数据库迁移
+```
+
+## 本地启动
+
+需要 Java 21、Maven、Node.js/npm 和 Docker。
+
+1. 启动 PostgreSQL：`docker compose up -d postgres`
+2. 启动聊天 API：在项目根目录执行 `mvn spring-boot:run`（端口 8080）
+3. 启动 API 网关：执行 `mvn -f gateway/pom.xml spring-boot:run`（端口 8081）
+4. 启动 Vue：在 `frontend` 目录执行 `npm run dev`，打开 `http://localhost:5173`
+
+也可以用 `docker compose up --build` 启动 PostgreSQL、聊天 API 和网关；Vue 开发服务器仍单独启动。
+
+## JWT 认证
+
+- `POST /api/auth/register`：注册并返回访问令牌
+- `POST /api/auth/login`：登录并返回访问令牌
+- 其他 `/api/**` 请求均需携带 `Authorization: Bearer <token>`
+- 令牌默认有效期 2 小时。用户 ID 和租户 ID 从已验证的令牌中读取，客户端不能指定其他用户的会话。
+- Vue 将令牌保存在当前标签页的 `sessionStorage`，退出时清除。
+- 本地开发有默认 JWT 密钥，**仅供本地使用**。部署时必须为网关与聊天 API 配置一致的 `JWT_SECRET`（至少 32 字节的 Base64 值），并单独配置数据库口令。HS256 密钥仅用于此单体项目的初始部署；若之后拆分服务，应改用非对称签名与密钥轮换。
+
+Flyway 首次启动时创建用户、会话和消息表。迁移脚本位于 `src/main/resources/db/migration`；Hibernate 仅校验结构，不自动改表。
