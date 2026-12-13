@@ -115,9 +115,18 @@ async function authenticate() {
     if (view.value === 'knowledge') await loadKnowledgeBases()
     else {
       sessions.value = await api('/api/sessions')
-      const freshSession = await api('/api/sessions', { method: 'POST', body: '{}' })
-      currentId.value = freshSession.id
-      updateSession(freshSession)
+      const rememberedId = sessionStorage.getItem('support-chat-active-session-id')
+      const rememberedSession = sessions.value.find(item => item.id === rememberedId)
+      const latestSession = sessions.value[0]
+      const reusableSession = rememberedSession || latestSession
+      if (reusableSession && !reusableSession.messages?.length) {
+        currentId.value = reusableSession.id
+        updateSession(reusableSession)
+      } else {
+        const freshSession = await api('/api/sessions', { method: 'POST', body: '{}' })
+        currentId.value = freshSession.id
+        updateSession(freshSession)
+      }
     }
   } catch (e) { error.value = e.message }
 }
@@ -125,7 +134,6 @@ async function authenticate() {
 function logout() {
   sessionStorage.removeItem('support-chat-token')
   sessionStorage.removeItem('support-chat-role')
-  sessionStorage.removeItem('support-chat-active-session-id')
   token.value = ''; currentId.value = null; currentSession.value = null; sessions.value = []
   historyOpen.value = false
   userRole.value = ''
