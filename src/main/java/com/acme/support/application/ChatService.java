@@ -5,10 +5,18 @@ import com.acme.support.domain.ChatSession;
 import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 public class ChatService {
+    private static final String GREETING_REPLY = "你好！我是企业智能客服，请问有什么可以帮您？";
+    private static final Set<String> GREETINGS = Set.of(
+            "你好", "您好", "你们好", "嗨", "哈喽", "hello", "hi", "hey",
+            "早上好", "上午好", "中午好", "下午好", "晚上好", "在吗"
+    );
+
     private final ChatSessionStore store;
     private final AnswerProvider answerProvider;
     public ChatService(ChatSessionStore store, AnswerProvider answerProvider) { this.store=store; this.answerProvider=answerProvider; }
@@ -25,9 +33,16 @@ public class ChatService {
         Instant now=Instant.now();
         session.add(new ChatMessage(UUID.randomUUID(), ChatMessage.Role.USER, text, now));
         if (session.messages().size()==1) session.title(text.length()>80 ? text.substring(0,80)+"…" : text);
-        AnswerProvider.AnswerResult answer=answerProvider.answer(text, session.messages(), tenantId);
+        AnswerProvider.AnswerResult answer=isGreeting(text)
+                ? new AnswerProvider.AnswerResult(GREETING_REPLY, List.of())
+                : answerProvider.answer(text, session.messages(), tenantId);
         session.add(new ChatMessage(UUID.randomUUID(), ChatMessage.Role.ASSISTANT, answer.content(), Instant.now(), answer.citations()));
         return store.save(session);
+    }
+
+    private boolean isGreeting(String text) {
+        String normalized=text.toLowerCase(Locale.ROOT).replaceAll("[\\p{P}\\s]+", "");
+        return GREETINGS.contains(normalized);
     }
     public void delete(UUID id, UUID ownerId) { if (store.find(id, ownerId).isEmpty()) throw new SessionNotFoundException(id); store.delete(id, ownerId); }
     public static class SessionNotFoundException extends RuntimeException { public SessionNotFoundException(UUID id) { super("Chat session not found: "+id); } }
