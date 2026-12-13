@@ -39,6 +39,31 @@ button, textarea { font: inherit; }
 .session-picker { max-width: 180px; border: 0; background: transparent; color: #718075; font-size: 11px; outline: none; }
 .logout-button { border: 0; background: transparent; color: #859087; font-size: 11px; cursor: pointer; }
 .service-status { display: flex; align-items: center; gap: 7px; color: #718075; font-size: 11px; }
+.chat-layout { flex: 1; min-height: 0; display: flex; position: relative; }
+.chat-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.history-sidebar { width: 258px; flex: none; display: flex; flex-direction: column; padding: 18px 12px 12px; border-right: 1px solid #e8ece5; background: #f8faf6; }
+.history-brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 20px; color: #405447; font-size: 12px; font-weight: 600; }
+.sidebar-new-chat { height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 11px; border: 1px solid #dce5db; border-radius: 9px; background: #fff; color: #47634f; font-size: 11px; text-align: left; cursor: pointer; }
+.sidebar-new-chat:hover { border-color: #afc6b3; background: #f4f8f2; }
+.sidebar-new-chat:disabled { opacity: .6; cursor: wait; }
+.sidebar-new-chat span { font-size: 17px; line-height: 1; }
+.history-caption { display: flex; justify-content: space-between; margin: 24px 8px 9px; color: #8a968b; font-size: 10px; }
+.history-caption span { color: #a2aba2; }
+.history-list { flex: 1; min-height: 0; overflow-y: auto; }
+.history-entry { width: 100%; display: block; margin: 2px 0; padding: 10px 10px 9px; border: 0; border-radius: 8px; background: transparent; text-align: left; cursor: pointer; }
+.history-entry:hover { background: #eef3ec; }
+.history-entry.active { background: #e9f0e7; }
+.history-entry:disabled { opacity: .65; cursor: wait; }
+.history-entry-title { display: block; overflow: hidden; color: #4c5d50; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.history-entry small { display: block; margin-top: 5px; color: #9aa49a; font-size: 9px; }
+.history-empty { padding: 12px 9px; color: #9aa49b; font-size: 10px; }
+.history-sidebar-footer { display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 1px solid #e8ece5; }
+.history-sidebar-footer button { padding: 9px 10px; border: 0; border-radius: 7px; background: transparent; color: #778579; font: inherit; font-size: 10px; text-align: left; cursor: pointer; }
+.history-sidebar-footer button:hover { background: #eef3ec; color: #435e4b; }
+.history-sidebar-footer button:disabled { opacity: .55; cursor: wait; }
+.history-toggle { display: none; width: 30px; height: 30px; border: 1px solid #e1e7de; border-radius: 8px; background: #fff; color: #617568; font-size: 14px; cursor: pointer; }
+.mobile-new-chat { display: none; }
+.sidebar-backdrop { display: none; }
 .new-conversation { padding: 7px 11px; display: flex; align-items: center; gap: 5px; border: 1px solid #dfe5dc; border-radius: 8px; background: #fff; color: #456553; font-size: 11px; cursor: pointer; transition: .18s; }
 .new-conversation span { font-size: 15px; line-height: 10px; }
 .new-conversation:hover { border-color: #afc6b3; background: #f5f9f4; }
@@ -141,6 +166,12 @@ button, textarea { font: inherit; }
   .brand-mark { width: 25px; height: 25px; flex: none; }
   .topbar-actions { gap: 10px; flex: none; }.service-status { font-size: 0; gap: 0; }.service-status i { width: 7px; height: 7px; }
   .session-picker { max-width: 90px; }.logout-button { display: none; }
+  .history-sidebar { position: fixed; z-index: 20; inset: 0 auto 0 0; width: min(82vw, 300px); padding-top: calc(18px + env(safe-area-inset-top)); padding-bottom: calc(12px + env(safe-area-inset-bottom)); box-shadow: 12px 0 36px #1f38201a; transform: translateX(-105%); transition: transform .2s ease; }
+  .history-sidebar.open { transform: translateX(0); }
+  .sidebar-backdrop { display: block; position: fixed; z-index: 19; inset: 0; border: 0; background: #17251d55; }
+  .history-toggle { display: inline-grid; place-items: center; flex: none; }
+  .conversation-name > .brand-mark { display: none; }
+  .mobile-new-chat { display: flex; padding: 7px 9px; font-size: 10px; }
   .new-conversation { padding: 7px 9px; font-size: 10px; }
   .conversation { padding: 16px 16px 12px; }
   .empty-state { margin-top: clamp(52px, 11vh, 100px); }

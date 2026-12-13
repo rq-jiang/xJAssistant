@@ -4,6 +4,7 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 const sessions = ref([])
 const currentId = ref(null)
 const currentSession = ref(null)
+const historyOpen = ref(false)
 const token = ref(sessionStorage.getItem('support-chat-token') || '')
 const userRole = ref(sessionStorage.getItem('support-chat-role') || '')
 const view = ref(location.pathname === '/knowledge' ? 'knowledge' : 'chat')
@@ -69,7 +70,14 @@ async function api(path, options = {}) {
 
 function updateSession(session) {
   currentSession.value = session
-  sessions.value = [session, ...sessions.value.filter(item => item.id !== session.id)]
+  if (session.id) sessionStorage.setItem('support-chat-active-session-id', session.id)
+  sessions.value = [...sessions.value.filter(item => item.id !== session.id), session]
+    .sort((left, right) => new Date(right.updatedAt) - new Date(left.updatedAt))
+}
+
+function sessionUpdatedLabel(session) {
+  if (!session.updatedAt) return ''
+  return new Date(session.updatedAt).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' })
 }
 
 async function createSession() {
@@ -77,6 +85,7 @@ async function createSession() {
     const session = await api('/api/sessions', { method: 'POST', body: '{}' })
     currentId.value = session.id
     updateSession(session)
+    historyOpen.value = false
     error.value = ''
   } catch (e) {
     error.value = e.message
@@ -88,6 +97,7 @@ async function openSession(id) {
     const session = await api(`/api/sessions/${id}`)
     currentId.value = session.id
     updateSession(session)
+    historyOpen.value = false
   } catch (e) { error.value = e.message }
 }
 
@@ -105,7 +115,9 @@ async function authenticate() {
     if (view.value === 'knowledge') await loadKnowledgeBases()
     else {
       sessions.value = await api('/api/sessions')
-      if (sessions.value.length) await openSession(sessions.value[0].id)
+      const freshSession = await api('/api/sessions', { method: 'POST', body: '{}' })
+      currentId.value = freshSession.id
+      updateSession(freshSession)
     }
   } catch (e) { error.value = e.message }
 }
@@ -113,7 +125,9 @@ async function authenticate() {
 function logout() {
   sessionStorage.removeItem('support-chat-token')
   sessionStorage.removeItem('support-chat-role')
+  sessionStorage.removeItem('support-chat-active-session-id')
   token.value = ''; currentId.value = null; currentSession.value = null; sessions.value = []
+  historyOpen.value = false
   userRole.value = ''
 }
 
@@ -335,7 +349,10 @@ onMounted(async () => {
   }
   try {
     sessions.value = await api('/api/sessions')
-    if (sessions.value.length) await openSession(sessions.value[0].id)
+    const rememberedId = sessionStorage.getItem('support-chat-active-session-id')
+    const rememberedSession = sessions.value.find(item => item.id === rememberedId)
+    if (rememberedSession) await openSession(rememberedSession.id)
+    else if (sessions.value.length) await openSession(sessions.value[0].id)
   } catch (e) {
     logout()
     error.value = e.message
@@ -371,20 +388,36 @@ onMounted(async () => {
       </section>
     </template>
     <template v-else-if="view === 'chat'">
+    <div class="chat-layout">
+    <aside class="history-sidebar" :class="{ open: historyOpen }">
+      <div class="history-brand"><span class="brand-mark">C</span><span>企业服务助手</span></div>
+      <button class="sidebar-new-chat" type="button" :disabled="busy" @click="createSession"><span>＋</span> 开启新对话</button>
+      <div class="history-caption">历史会话 <span>{{ sessions.length }}</span></div>
+      <nav class="history-list" aria-label="历史会话">
+        <button v-for="session in sessions" :key="session.id" type="button" class="history-entry" :class="{ active: currentId === session.id }" :title="session.title || '新对话'" :disabled="busy" @click="openSession(session.id)">
+          <span class="history-entry-title">{{ session.title || '新对话' }}</span>
+          <small>{{ sessionUpdatedLabel(session) }}</small>
+        </button>
+        <div v-if="!sessions.length" class="history-empty">还没有历史会话</div>
+      </nav>
+      <div class="history-sidebar-footer">
+        <button v-if="userRole === 'ADMIN'" type="button" :disabled="busy" @click="setView('knowledge'); historyOpen = false">知识库管理</button>
+        <button type="button" :disabled="busy" @click="logout">退出登录</button>
+      </div>
+    </aside>
+    <button v-if="historyOpen" class="sidebar-backdrop" aria-label="关闭历史会话" @click="historyOpen = false"></button>
+    <section class="chat-main">
     <header class="topbar">
       <div class="conversation-name">
+        <button class="history-toggle" type="button" aria-label="打开历史会话" @click="historyOpen = !historyOpen">☰</button>
         <span class="brand-mark">C</span>
         <span>{{ currentSession?.title || '新对话' }}</span>
         <span class="separator"></span>
         <span class="assistant-label"><i></i> 专属服务</span>
       </div>
       <div class="topbar-actions">
-        <select v-if="sessions.length > 1" class="session-picker" :value="currentId" :disabled="busy" aria-label="切换会话" @change="openSession($event.target.value)">
-          <option v-for="session in sessions" :key="session.id" :value="session.id">{{ session.title }}</option>
-        </select>
         <span class="service-status"><i></i> 服务在线</span>
-        <button class="new-conversation" type="button" :disabled="busy" @click="createSession"><span>＋</span> 新对话</button>
-        <button v-if="userRole === 'ADMIN'" class="new-conversation" type="button" :disabled="busy" @click="setView('knowledge')">知识库</button><button class="logout-button" type="button" :disabled="busy" @click="logout">退出</button>
+        <button class="new-conversation mobile-new-chat" type="button" :disabled="busy" @click="createSession"><span>＋</span> 新对话</button>
       </div>
     </header>
 
@@ -438,6 +471,8 @@ onMounted(async () => {
       </form>
       <p class="disclaimer"><span>✦</span> 智能助手生成的回答仅供参考，重要事项请以正式确认为准</p>
     </footer>
+    </section>
+    </div>
     </template>
   </main>
 </template>
