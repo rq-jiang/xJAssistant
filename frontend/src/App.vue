@@ -44,12 +44,18 @@ function setView(next) {
 }
 
 async function api(path, options = {}) {
-  const headers = { ...(token.value ? { Authorization: `Bearer ${token.value}` } : {}), ...options.headers }
+  const requestToken = token.value
+  const headers = { ...(requestToken ? { Authorization: `Bearer ${requestToken}` } : {}), ...options.headers }
   if (!(options.body instanceof FormData) && options.body !== undefined) headers['Content-Type'] = 'application/json'
   const response = await fetch(path, {
     headers,
     ...options,
   })
+  if (response.status === 401 && requestToken && !path.startsWith('/api/auth/')) {
+    logout()
+    error.value = '会话已过期，请重新登录。'
+    throw new Error(error.value)
+  }
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
     throw new Error(body.message || '请求失败，请稍后重试。')
