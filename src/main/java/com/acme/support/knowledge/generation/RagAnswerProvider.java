@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 @Component
 @ConditionalOnProperty(name="app.rag.enabled", havingValue="true")
@@ -31,8 +32,16 @@ public class RagAnswerProvider implements AnswerProvider {
 
     @Override
     public AnswerResult answer(String question, List<ChatMessage> conversation, UUID tenantId) {
+        return stream(question, conversation, tenantId, ignored -> {});
+    }
+
+    @Override
+    public AnswerResult stream(String question, List<ChatMessage> conversation, UUID tenantId, Consumer<String> onToken) {
         List<AnswerCitation> citations=retriever.retrieve(question, tenantId);
-        if (citations.isEmpty()) return new AnswerResult(NO_EVIDENCE, List.of());
+        if (citations.isEmpty()) {
+            onToken.accept(NO_EVIDENCE);
+            return new AnswerResult(NO_EVIDENCE, List.of());
+        }
 
         String context=citations.stream().map(hit -> "[%d] 文档：%s\n章节：%s\n内容：\n%s".formatted(
                 citations.indexOf(hit)+1, hit.documentTitle(), hit.sectionPath()==null ? "未标注" : hit.sectionPath(), hit.excerpt()))
@@ -54,6 +63,6 @@ public class RagAnswerProvider implements AnswerProvider {
         history.stream().skip(Math.max(0, history.size()-8)).forEach(message -> turns.add(
                 new OllamaChatModel.ChatTurn(message.role()==ChatMessage.Role.USER ? "user" : "assistant", message.content())));
         turns.add(new OllamaChatModel.ChatTurn("user", prompt));
-        return new AnswerResult(chatModel.chat(SYSTEM_PROMPT, turns), citations);
+        return new AnswerResult(chatModel.stream(SYSTEM_PROMPT, turns, onToken), citations);
     }
 }
