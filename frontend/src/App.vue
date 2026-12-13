@@ -168,14 +168,44 @@ async function uploadDocument() {
 async function sendMessage() {
   const content = draft.value.trim()
   if (!content || busy.value) return
+  const previousSession = currentSession.value
+  const previousId = currentId.value
+  const optimisticMessage = {
+    id: `pending-${crypto.randomUUID()}`,
+    role: 'user',
+    content,
+    createdAt: new Date().toISOString(),
+    citations: [],
+  }
   busy.value = true
   error.value = ''
   draft.value = ''
+  const now = new Date().toISOString()
+  if (currentId.value) {
+    const baseSession = currentSession.value || {
+      id: currentId.value,
+      title: '新对话',
+      createdAt: now,
+      updatedAt: now,
+      messages: [],
+    }
+    updateSession({ ...baseSession, messages: [...baseSession.messages, optimisticMessage] })
+  } else {
+    currentSession.value = {
+      id: null,
+      title: content.length > 80 ? `${content.slice(0, 80)}…` : content,
+      createdAt: now,
+      updatedAt: now,
+      messages: [optimisticMessage],
+    }
+  }
   try {
+    await nextTick()
+    messagesEl.value?.scrollTo({ top: messagesEl.value.scrollHeight, behavior: 'smooth' })
     if (!currentId.value) {
       const session = await api('/api/sessions', { method: 'POST', body: '{}' })
       currentId.value = session.id
-      updateSession(session)
+      updateSession({ ...session, messages: [...session.messages, optimisticMessage] })
     }
     const session = await api(`/api/sessions/${currentId.value}/messages`, {
       method: 'POST',
@@ -185,6 +215,16 @@ async function sendMessage() {
     await nextTick()
     messagesEl.value?.scrollTo({ top: messagesEl.value.scrollHeight, behavior: 'smooth' })
   } catch (e) {
+    if (!token.value) {
+      currentId.value = null
+      currentSession.value = null
+      sessions.value = []
+    } else if (currentId.value && currentSession.value) {
+      updateSession({ ...currentSession.value, messages: currentSession.value.messages.filter(message => message.id !== optimisticMessage.id) })
+    } else {
+      currentId.value = previousId
+      currentSession.value = previousSession
+    }
     draft.value = content
     error.value = e.message
   } finally {
