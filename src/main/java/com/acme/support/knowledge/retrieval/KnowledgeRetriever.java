@@ -24,7 +24,18 @@ public class KnowledgeRetriever {
     }
 
     public List<AnswerCitation> retrieve(String question, UUID tenantId) {
-        float[] vector=embeddings.embed(List.of(question)).getFirst();
+        return retrieve(question, tenantId, embedQuery(question));
+    }
+
+    public float[] embedQuery(String question) {
+        return embeddings.embed(List.of(question)).getFirst();
+    }
+
+    public String embeddingModelKey() {
+        return embeddings.modelKey()+":"+embeddings.dimensions();
+    }
+
+    public List<AnswerCitation> retrieve(String question, UUID tenantId, float[] vector) {
         return jdbc.query("""
                 SELECT d.id AS document_id, d.title AS document_title, c.section_path,
                        c.chunk_index, c.content,

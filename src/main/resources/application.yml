@@ -84,6 +84,11 @@ app:
       password: ${APP_ADMIN_PASSWORD:}
   rag:
     enabled: ${RAG_ENABLED:true}
+    cache:
+      enabled: ${RAG_CACHE_ENABLED:true}
+      similarity-threshold: ${RAG_CACHE_SIMILARITY_THRESHOLD:0.96}
+      ttl: ${RAG_CACHE_TTL:168h}
+      cleanup-interval: ${RAG_CACHE_CLEANUP_INTERVAL:3600000}
     retrieval:
       top-k: ${RAG_RETRIEVAL_TOP_K:6}
       min-score: ${RAG_RETRIEVAL_MIN_SCORE:0.35}

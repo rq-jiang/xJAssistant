@@ -22,12 +22,15 @@ public class KnowledgeAdminService {
     private final JdbcTemplate jdbc;
     private final DocumentObjectStore objectStore;
     private final TransactionTemplate transactions;
+    private final TenantKnowledgeRevisionService knowledgeRevisions;
     private final long maxFileSize;
 
     public KnowledgeAdminService(JdbcTemplate jdbc, DocumentObjectStore objectStore,
                                  TransactionTemplate transactions,
+                                 TenantKnowledgeRevisionService knowledgeRevisions,
                                  @Value("${app.knowledge.upload.max-size}") long maxFileSize) {
-        this.jdbc=jdbc; this.objectStore=objectStore; this.transactions=transactions; this.maxFileSize=maxFileSize;
+        this.jdbc=jdbc; this.objectStore=objectStore; this.transactions=transactions;
+        this.knowledgeRevisions=knowledgeRevisions; this.maxFileSize=maxFileSize;
     }
 
     public KnowledgeBaseView createKnowledgeBase(UUID tenantId, UUID userId, String name, String description) {
@@ -84,14 +87,16 @@ public class KnowledgeAdminService {
     public void publishVersion(UUID tenantId, UUID knowledgeBaseId, UUID documentId, UUID versionId) {
         requireKnowledgeBase(tenantId, knowledgeBaseId);
         transactions.executeWithoutResult(status -> {
-            List<String> versionStatuses=jdbc.query("""
-                    SELECT v.status FROM knowledge_document_version v
+            List<PublicationState> publicationStates=jdbc.query("""
+                    SELECT v.status, d.published_version_id FROM knowledge_document_version v
                     JOIN knowledge_document d ON d.id=v.document_id
                     WHERE v.id=? AND v.document_id=? AND d.knowledge_base_id=? AND d.tenant_id=?
                     FOR UPDATE OF d, v
-                    """, (rs, row) -> rs.getString("status"), versionId, documentId, knowledgeBaseId, tenantId);
-            if (versionStatuses.isEmpty()) throw new KnowledgeNotFoundException("找不到该文档版本");
-            String versionStatus=versionStatuses.get(0);
+                    """, (rs, row) -> new PublicationState(rs.getString("status"), rs.getObject("published_version_id", UUID.class)),
+                    versionId, documentId, knowledgeBaseId, tenantId);
+            if (publicationStates.isEmpty()) throw new KnowledgeNotFoundException("找不到该文档版本");
+            PublicationState publicationState=publicationStates.get(0);
+            String versionStatus=publicationState.status();
             if (!"READY".equals(versionStatus) && !"PUBLISHED".equals(versionStatus)) {
                 throw new KnowledgeInputException("文档处理完成后才能发布");
             }
@@ -102,6 +107,7 @@ public class KnowledgeAdminService {
                     """, documentId, versionId);
             jdbc.update("UPDATE knowledge_document_version SET status='PUBLISHED' WHERE id=? AND status='READY'", versionId);
             jdbc.update("UPDATE knowledge_document SET published_version_id=?, updated_at=now() WHERE id=?", versionId, documentId);
+            if (!versionId.equals(publicationState.publishedVersionId())) knowledgeRevisions.increment(tenantId);
         });
     }
 
@@ -211,6 +217,7 @@ public class KnowledgeAdminService {
     }
 
     public record KnowledgeBaseView(UUID id, String name, String description, Instant createdAt, Instant updatedAt) {}
+    private record PublicationState(String status, UUID publishedVersionId) {}
     public record DocumentView(UUID id, String title, Instant updatedAt, UUID latestVersionId,
                                Integer latestVersion, String versionStatus,
                                Integer publishedVersion, UUID publishedVersionId,

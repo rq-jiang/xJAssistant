@@ -3,6 +3,8 @@ package com.acme.support.knowledge.generation;
 import com.acme.support.application.AnswerProvider;
 import com.acme.support.domain.AnswerCitation;
 import com.acme.support.domain.ChatMessage;
+import com.acme.support.knowledge.application.TenantKnowledgeRevisionService;
+import com.acme.support.knowledge.cache.RagAnswerCache;
 import com.acme.support.knowledge.retrieval.KnowledgeRetriever;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -15,6 +17,7 @@ import java.util.function.Consumer;
 @ConditionalOnProperty(name="app.rag.enabled", havingValue="true")
 public class RagAnswerProvider implements AnswerProvider {
     private static final String NO_EVIDENCE="知识库中暂时没有找到足够可靠的相关资料。请换个问法，或联系人工客服。";
+    private static final String PROMPT_VERSION="rag-answer-v1";
     private static final String SYSTEM_PROMPT="""
             你是企业智能客服。请用清晰、自然的中文回答用户问题。
             只能依据提供的知识库资料作答，不得补充资料中没有的政策、承诺、价格或事实。
@@ -25,9 +28,13 @@ public class RagAnswerProvider implements AnswerProvider {
 
     private final KnowledgeRetriever retriever;
     private final OllamaChatModel chatModel;
+    private final RagAnswerCache answerCache;
+    private final TenantKnowledgeRevisionService knowledgeRevisions;
 
-    public RagAnswerProvider(KnowledgeRetriever retriever, OllamaChatModel chatModel) {
+    public RagAnswerProvider(KnowledgeRetriever retriever, OllamaChatModel chatModel,
+                             RagAnswerCache answerCache, TenantKnowledgeRevisionService knowledgeRevisions) {
         this.retriever=retriever; this.chatModel=chatModel;
+        this.answerCache=answerCache; this.knowledgeRevisions=knowledgeRevisions;
     }
 
     @Override
@@ -37,7 +44,30 @@ public class RagAnswerProvider implements AnswerProvider {
 
     @Override
     public AnswerResult stream(String question, List<ChatMessage> conversation, UUID tenantId, Consumer<String> onToken) {
-        List<AnswerCitation> citations=retriever.retrieve(question, tenantId);
+        List<ChatMessage> history=conversation.size()>0 ? conversation.subList(0, conversation.size()-1) : List.of();
+        boolean cacheable=history.isEmpty() && answerCache.isEnabled();
+        long revision=cacheable ? knowledgeRevisions.current(tenantId) : -1;
+        String fingerprint=chatModel.cacheFingerprint(PROMPT_VERSION+SYSTEM_PROMPT+retriever.embeddingModelKey());
+        if (cacheable) {
+            var exact=answerCache.findExact(tenantId, question, fingerprint);
+            if (exact.isPresent()) {
+                RagAnswerCache.CachedAnswer cached=exact.get();
+                onToken.accept(cached.content());
+                return new AnswerResult(cached.content(), cached.citations());
+            }
+        }
+
+        float[] queryVector=retriever.embedQuery(question);
+        if (cacheable) {
+            var similar=answerCache.findSimilar(tenantId, queryVector, fingerprint);
+            if (similar.isPresent()) {
+                RagAnswerCache.CachedAnswer cached=similar.get();
+                onToken.accept(cached.content());
+                return new AnswerResult(cached.content(), cached.citations());
+            }
+        }
+
+        List<AnswerCitation> citations=retriever.retrieve(question, tenantId, queryVector);
         if (citations.isEmpty()) {
             onToken.accept(NO_EVIDENCE);
             return new AnswerResult(NO_EVIDENCE, List.of());
@@ -58,11 +88,12 @@ public class RagAnswerProvider implements AnswerProvider {
                 </user_question>
                 """.formatted(context, question);
 
-        List<ChatMessage> history=conversation.size()>0 ? conversation.subList(0, conversation.size()-1) : List.of();
         List<OllamaChatModel.ChatTurn> turns=new java.util.ArrayList<>();
         history.stream().skip(Math.max(0, history.size()-8)).forEach(message -> turns.add(
                 new OllamaChatModel.ChatTurn(message.role()==ChatMessage.Role.USER ? "user" : "assistant", message.content())));
         turns.add(new OllamaChatModel.ChatTurn("user", prompt));
-        return new AnswerResult(chatModel.stream(SYSTEM_PROMPT, turns, onToken), citations);
+        String answer=chatModel.stream(SYSTEM_PROMPT, turns, onToken);
+        if (cacheable) answerCache.store(tenantId, revision, question, queryVector, fingerprint, answer, citations);
+        return new AnswerResult(answer, citations);
     }
 }

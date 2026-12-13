@@ -14,8 +14,11 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.List;
+import java.util.HexFormat;
 import java.util.function.Consumer;
 
 @Component
@@ -80,6 +83,16 @@ public class OllamaChatModel {
             throw new IllegalStateException("Ollama 聊天模型没有返回有效回答");
         }
         return answer.toString().trim();
+    }
+
+    public String cacheFingerprint(String promptVersion) {
+        String configuration=String.join("|", model, Double.toString(temperature), Boolean.toString(think),
+                Integer.toString(maxTokens), promptVersion);
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(configuration.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 不可用", ex);
+        }
     }
 
     public record ChatTurn(String role, String content) {}
