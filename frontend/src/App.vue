@@ -81,6 +81,11 @@ function sessionUpdatedLabel(session) {
 }
 
 async function createSession() {
+  if (currentSession.value && !currentSession.value.messages?.length) {
+    error.value = '当前已经在新会话中，无需重复开启。'
+    historyOpen.value = false
+    return
+  }
   try {
     const session = await api('/api/sessions', { method: 'POST', body: '{}' })
     currentId.value = session.id
