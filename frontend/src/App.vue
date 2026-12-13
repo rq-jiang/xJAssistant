@@ -12,6 +12,7 @@ const authForm = ref({ username: '', password: '' })
 const authenticated = computed(() => Boolean(token.value) && (view.value !== 'knowledge' || userRole.value === 'ADMIN'))
 const draft = ref('')
 const busy = ref(false)
+const streamingResponse = ref(false)
 const error = ref('')
 const messagesEl = ref(null)
 const canSend = computed(() => draft.value.trim().length > 0 && !busy.value)
@@ -43,6 +44,13 @@ function setView(next) {
   if (token.value && next === 'knowledge' && userRole.value === 'ADMIN') loadKnowledgeBases()
 }
 
+function expireSessionOnUnauthorized(path, response, requestToken) {
+  if (response.status !== 401 || !requestToken || path.startsWith('/api/auth/')) return false
+  logout()
+  error.value = '会话已过期，请重新登录。'
+  return true
+}
+
 async function api(path, options = {}) {
   const requestToken = token.value
   const headers = { ...(requestToken ? { Authorization: `Bearer ${requestToken}` } : {}), ...options.headers }
@@ -51,11 +59,7 @@ async function api(path, options = {}) {
     headers,
     ...options,
   })
-  if (response.status === 401 && requestToken && !path.startsWith('/api/auth/')) {
-    logout()
-    error.value = '会话已过期，请重新登录。'
-    throw new Error(error.value)
-  }
+  if (expireSessionOnUnauthorized(path, response, requestToken)) throw new Error(error.value)
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
     throw new Error(body.message || '请求失败，请稍后重试。')
@@ -178,6 +182,7 @@ async function sendMessage() {
     citations: [],
   }
   busy.value = true
+  streamingResponse.value = false
   error.value = ''
   draft.value = ''
   const now = new Date().toISOString()
@@ -199,6 +204,16 @@ async function sendMessage() {
       messages: [optimisticMessage],
     }
   }
+  let streamReader = null
+  let assistantAdded = false
+  let finalSession = null
+  const assistantMessage = {
+    id: `pending-${crypto.randomUUID()}`,
+    role: 'assistant',
+    content: '',
+    createdAt: new Date().toISOString(),
+    citations: [],
+  }
   try {
     await nextTick()
     messagesEl.value?.scrollTo({ top: messagesEl.value.scrollHeight, behavior: 'smooth' })
@@ -207,28 +222,100 @@ async function sendMessage() {
       currentId.value = session.id
       updateSession({ ...session, messages: [...session.messages, optimisticMessage] })
     }
-    const session = await api(`/api/sessions/${currentId.value}/messages`, {
+    const streamPath = `/api/sessions/${currentId.value}/messages/stream`
+    const requestToken = token.value
+    const response = await fetch(streamPath, {
       method: 'POST',
+      headers: {
+        Authorization: `Bearer ${requestToken}`,
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+      },
       body: JSON.stringify({ content }),
     })
-    updateSession(session)
+    if (expireSessionOnUnauthorized(streamPath, response, requestToken)) throw new Error(error.value)
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}))
+      throw new Error(body.message || '请求失败，请稍后重试。')
+    }
+    if (!response.body) throw new Error('浏览器不支持读取流式响应。')
+
+    streamReader = response.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    const handleFrame = (frame) => {
+      let eventName = 'message'
+      const dataLines = []
+      for (const line of frame.split('\n')) {
+        if (line.startsWith('event:')) eventName = line.slice(6).trim()
+        else if (line.startsWith('data:')) dataLines.push(line.slice(5).trimStart())
+      }
+      if (!dataLines.length) return
+      const payload = JSON.parse(dataLines.join('\n'))
+      if (eventName === 'delta') {
+        if (!assistantAdded) {
+          assistantAdded = true
+          streamingResponse.value = true
+          currentSession.value = {
+            ...currentSession.value,
+            messages: [...currentSession.value.messages, assistantMessage],
+          }
+        }
+        const message = currentSession.value.messages.find(item => item.id === assistantMessage.id)
+        if (message) message.content += payload.content || ''
+        messagesEl.value?.scrollTo({ top: messagesEl.value.scrollHeight })
+      } else if (eventName === 'done') {
+        finalSession = payload
+      } else if (eventName === 'error') {
+        throw new Error(payload.message || '生成回答时发生错误，请稍后重试。')
+      }
+    }
+
+    while (true) {
+      const { value, done } = await streamReader.read()
+      buffer += decoder.decode(value, { stream: !done }).replace(/\r\n/g, '\n')
+      let frameEnd = buffer.indexOf('\n\n')
+      while (frameEnd >= 0) {
+        handleFrame(buffer.slice(0, frameEnd))
+        buffer = buffer.slice(frameEnd + 2)
+        frameEnd = buffer.indexOf('\n\n')
+      }
+      if (done) break
+    }
+    if (buffer.trim()) handleFrame(buffer)
+    if (!finalSession) throw new Error('流式响应意外中断，请稍后重试。')
+    updateSession(finalSession)
     await nextTick()
     messagesEl.value?.scrollTo({ top: messagesEl.value.scrollHeight, behavior: 'smooth' })
   } catch (e) {
+    if (streamReader) await streamReader.cancel().catch(() => {})
     if (!token.value) {
       currentId.value = null
       currentSession.value = null
       sessions.value = []
-    } else if (currentId.value && currentSession.value) {
-      updateSession({ ...currentSession.value, messages: currentSession.value.messages.filter(message => message.id !== optimisticMessage.id) })
+    } else if (currentId.value) {
+      try {
+        const savedSession = await api(`/api/sessions/${currentId.value}`)
+        updateSession(savedSession)
+        const lastMessage = savedSession.messages.at(-1)
+        if (lastMessage?.role !== 'user' || lastMessage.content !== content) draft.value = content
+      } catch {
+        if (token.value) {
+          currentSession.value = {
+            ...currentSession.value,
+            messages: currentSession.value.messages.filter(message => message.id !== optimisticMessage.id && message.id !== assistantMessage.id),
+          }
+          draft.value = content
+        }
+      }
     } else {
       currentId.value = previousId
       currentSession.value = previousSession
     }
-    draft.value = content
-    error.value = e.message
+    error.value = !token.value && error.value ? error.value : e.message
   } finally {
     busy.value = false
+    streamingResponse.value = false
   }
 }
 
@@ -292,12 +379,12 @@ onMounted(async () => {
         <span class="assistant-label"><i></i> 专属服务</span>
       </div>
       <div class="topbar-actions">
-        <select v-if="sessions.length > 1" class="session-picker" :value="currentId" aria-label="切换会话" @change="openSession($event.target.value)">
+        <select v-if="sessions.length > 1" class="session-picker" :value="currentId" :disabled="busy" aria-label="切换会话" @change="openSession($event.target.value)">
           <option v-for="session in sessions" :key="session.id" :value="session.id">{{ session.title }}</option>
         </select>
         <span class="service-status"><i></i> 服务在线</span>
-        <button class="new-conversation" type="button" @click="createSession"><span>＋</span> 新对话</button>
-        <button v-if="userRole === 'ADMIN'" class="new-conversation" type="button" @click="setView('knowledge')">知识库</button><button class="logout-button" type="button" @click="logout">退出</button>
+        <button class="new-conversation" type="button" :disabled="busy" @click="createSession"><span>＋</span> 新对话</button>
+        <button v-if="userRole === 'ADMIN'" class="new-conversation" type="button" :disabled="busy" @click="setView('knowledge')">知识库</button><button class="logout-button" type="button" :disabled="busy" @click="logout">退出</button>
       </div>
     </header>
 
@@ -326,7 +413,7 @@ onMounted(async () => {
             </div>
           </div>
         </article>
-        <article v-if="busy" class="message-row assistant">
+        <article v-if="busy && !streamingResponse" class="message-row assistant">
           <div class="message-author">客服助手</div>
           <div class="typing"><i></i><i></i><i></i></div>
         </article>
