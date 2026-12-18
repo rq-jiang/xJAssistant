@@ -48,22 +48,39 @@ function setView(next) {
 function expireSessionOnUnauthorized(path, response, requestToken) {
   if (response.status !== 401 || !requestToken || path.startsWith('/api/auth/')) return false
   logout()
-  error.value = '会话已过期，请重新登录。'
+  error.value = failureMessage({ message: '会话已过期，请重新登录。' }, response.headers.get('X-Trace-Id'))
   return true
+}
+
+function failureMessage(body, traceId) {
+  const message = body.message || '服务暂时不可用，请稍后重试。'
+  const trace = body.traceId || traceId
+  return trace ? `${message}（追踪编号 ${trace}）` : message
+}
+
+async function request(path, options) {
+  try {
+    return await fetch(path, options)
+  } catch (e) {
+    if (options.signal?.reason?.name === 'TimeoutError') throw new Error('请求超时，请刷新确认操作结果。')
+    if (options.signal?.aborted) throw e
+    throw new Error('无法连接服务，请检查网络后重试。')
+  }
 }
 
 async function api(path, options = {}) {
   const requestToken = token.value
   const headers = { ...(requestToken ? { Authorization: `Bearer ${requestToken}` } : {}), ...options.headers }
   if (!(options.body instanceof FormData) && options.body !== undefined) headers['Content-Type'] = 'application/json'
-  const response = await fetch(path, {
+  const response = await request(path, {
+    signal: AbortSignal.timeout(options.body instanceof FormData ? 120000 : 20000),
     headers,
     ...options,
   })
   if (expireSessionOnUnauthorized(path, response, requestToken)) throw new Error(error.value)
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
-    throw new Error(body.message || '请求失败，请稍后重试。')
+    throw new Error(failureMessage(body, response.headers.get('X-Trace-Id')))
   }
   return response.status === 204 ? null : response.json()
 }
@@ -100,6 +117,7 @@ async function createSession() {
 async function openSession(id) {
   try {
     const session = await api(`/api/sessions/${id}`)
+    error.value = ''
     currentId.value = session.id
     updateSession(session)
     historyOpen.value = false
@@ -163,6 +181,17 @@ async function refreshDocuments() {
   try { await loadDocuments() } catch (e) { error.value = e.message }
 }
 
+async function retryIngestion(doc) {
+  if (knowledgeBusy.value || !doc.latestJobId) return
+  knowledgeBusy.value = true
+  error.value = ''
+  try {
+    await api(`/api/admin/knowledge-ingestion-jobs/${doc.latestJobId}/retry`, { method: 'POST' })
+    await loadDocuments()
+  } catch (e) { error.value = e.message }
+  finally { knowledgeBusy.value = false }
+}
+
 async function publishDocumentVersion(doc) {
   if (!selectedKnowledgeBaseId.value || !doc.latestVersion) return
   knowledgeBusy.value = true; error.value = ''
@@ -194,6 +223,11 @@ async function uploadDocument() {
     await loadDocuments()
   } catch (e) { error.value = e.message }
   finally { knowledgeBusy.value = false }
+}
+
+let activeStream
+function stopStream() {
+  activeStream?.abort()
 }
 
 async function sendMessage() {
@@ -231,6 +265,10 @@ async function sendMessage() {
       messages: [optimisticMessage],
     }
   }
+  const controller = new AbortController()
+  activeStream = controller
+  let traceId
+  const deadline = setTimeout(() => controller.abort(new DOMException('超时', 'TimeoutError')), 430000)
   let streamReader = null
   let assistantAdded = false
   let finalSession = null
@@ -249,9 +287,11 @@ async function sendMessage() {
       currentId.value = session.id
       updateSession({ ...session, messages: [...session.messages, optimisticMessage] })
     }
+    controller.signal.throwIfAborted()
     const streamPath = `/api/sessions/${currentId.value}/messages/stream`
     const requestToken = token.value
-    const response = await fetch(streamPath, {
+    const response = await request(streamPath, {
+      signal: controller.signal,
       method: 'POST',
       headers: {
         Authorization: `Bearer ${requestToken}`,
@@ -260,10 +300,11 @@ async function sendMessage() {
       },
       body: JSON.stringify({ content }),
     })
+    traceId = response.headers.get('X-Trace-Id')
     if (expireSessionOnUnauthorized(streamPath, response, requestToken)) throw new Error(error.value)
     if (!response.ok) {
       const body = await response.json().catch(() => ({}))
-      throw new Error(body.message || '请求失败，请稍后重试。')
+      throw new Error(failureMessage(body, response.headers.get('X-Trace-Id')))
     }
     if (!response.body) throw new Error('浏览器不支持读取流式响应。')
 
@@ -294,7 +335,7 @@ async function sendMessage() {
       } else if (eventName === 'done') {
         finalSession = payload
       } else if (eventName === 'error') {
-        throw new Error(payload.message || '生成回答时发生错误，请稍后重试。')
+        throw new Error(failureMessage(payload, traceId))
       }
     }
 
@@ -315,7 +356,16 @@ async function sendMessage() {
     await nextTick()
     messagesEl.value?.scrollTo({ top: messagesEl.value.scrollHeight, behavior: 'smooth' })
   } catch (e) {
+    clearTimeout(deadline)
+    activeStream = null
     if (streamReader) await streamReader.cancel().catch(() => {})
+    let reason = e.message
+    if (controller.signal.aborted) {
+      reason = controller.signal.reason?.name === 'TimeoutError' ? '等待回答超时，请稍后查看会话。' : '已停止接收回答。'
+    } else if (e instanceof TypeError || e instanceof SyntaxError) {
+      reason = '回答传输中断，请稍后查看会话。'
+    }
+    if (traceId && !reason.includes(traceId)) reason = failureMessage({ message: reason }, traceId)
     if (!token.value) {
       currentId.value = null
       currentSession.value = null
@@ -325,22 +375,25 @@ async function sendMessage() {
         const savedSession = await api(`/api/sessions/${currentId.value}`)
         updateSession(savedSession)
         const lastMessage = savedSession.messages.at(-1)
-        if (lastMessage?.role !== 'user' || lastMessage.content !== content) draft.value = content
+        if (lastMessage?.role !== 'user' || lastMessage.content !== content) draft.value ||= content
       } catch {
         if (token.value) {
           currentSession.value = {
             ...currentSession.value,
             messages: currentSession.value.messages.filter(message => message.id !== optimisticMessage.id && message.id !== assistantMessage.id),
           }
-          draft.value = content
+          draft.value ||= content
         }
       }
     } else {
       currentId.value = previousId
       currentSession.value = previousSession
+      draft.value ||= content
     }
-    error.value = !token.value && error.value ? error.value : e.message
+    error.value = !token.value && error.value ? error.value : reason
   } finally {
+    activeStream = null
+    clearTimeout(deadline)
     busy.value = false
     streamingResponse.value = false
   }
@@ -382,7 +435,7 @@ onMounted(async () => {
         <p class="auth-subtitle">{{ view === 'knowledge' ? '仅管理员账户可进入知识库管理' : (authMode === 'login' ? '登录后继续您的服务咨询' : '注册后即可开始咨询') }}</p>
         <label>用户名<input v-model="authForm.username" autocomplete="username" minlength="3" maxlength="80" required /></label>
         <label>密码<input v-model="authForm.password" :autocomplete="authMode === 'login' ? 'current-password' : 'new-password'" type="password" minlength="8" maxlength="128" required /></label>
-        <div v-if="error" class="error-message">{{ error }}</div>
+        <div v-if="error" class="error-message" role="alert">{{ error }}</div>
         <button class="auth-submit" type="submit">{{ view === 'knowledge' || authMode === 'login' ? '登录' : '注册并登录' }}</button>
         <button v-if="view !== 'knowledge'" class="auth-toggle" type="button" @click="authMode = authMode === 'login' ? 'register' : 'login'; error = ''">{{ authMode === 'login' ? '还没有账户？创建账户' : '已有账户？返回登录' }}</button>
         <button v-if="view === 'knowledge'" class="auth-toggle" type="button" @click="setView('chat')">返回客服问答</button>
@@ -393,10 +446,10 @@ onMounted(async () => {
       <section class="knowledge-page">
         <div class="knowledge-heading"><div><div class="welcome-kicker"><span></span> KNOWLEDGE CONSOLE</div><h1>企业知识库</h1><p>创建知识库并上传企业资料，查看每份文档的入库状态。</p></div><button class="primary-action" @click="creatingKnowledgeBase = !creatingKnowledgeBase">＋ 新建知识库</button></div>
         <form v-if="creatingKnowledgeBase" class="knowledge-create" @submit.prevent="createKnowledgeBase"><label>知识库名称<input v-model="knowledgeForm.name" maxlength="120" placeholder="例如：产品与服务手册" required /></label><label>描述<textarea v-model="knowledgeForm.description" maxlength="2000" rows="2" placeholder="说明知识库适用的业务范围（选填）"></textarea></label><div class="form-actions"><button type="button" class="secondary-action" @click="creatingKnowledgeBase = false">取消</button><button class="primary-action" :disabled="knowledgeBusy">创建知识库</button></div></form>
-        <div v-if="error" class="error-message">{{ error }}</div>
+        <div v-if="error" class="error-message" role="alert">{{ error }}</div>
         <div class="knowledge-layout">
           <aside class="knowledge-sidebar"><div class="panel-caption">我的知识库 <span>{{ knowledgeBases.length }}</span></div><button v-for="base in knowledgeBases" :key="base.id" class="knowledge-item" :class="{ selected: selectedKnowledgeBaseId === base.id }" @click="selectedKnowledgeBaseId = base.id; loadDocuments()"><strong>{{ base.name }}</strong><small>{{ base.description || '暂无描述' }}</small></button><div v-if="!knowledgeBases.length" class="empty-hint">还没有知识库，先创建一个吧。</div></aside>
-          <div class="knowledge-content"><template v-if="selectedKnowledgeBaseId"><div class="document-toolbar"><div><h2>{{ knowledgeBases.find(item => item.id === selectedKnowledgeBaseId)?.name }}</h2><p>{{ documents.length }} 份文档</p></div><div class="document-actions"><button class="secondary-action" type="button" @click="refreshDocuments">刷新状态</button><label class="upload-action">{{ knowledgeBusy ? '处理中…' : '上传文档' }}<input id="knowledge-file" type="file" accept=".pdf,.docx,.txt,.md" :disabled="knowledgeBusy" @change="uploadFile = $event.target.files?.[0] || null; uploadFile && uploadDocument()" /></label></div></div><div v-if="documents.length" class="document-list"><article v-for="doc in documents" :key="doc.id" class="document-row"><div class="file-mark">▤</div><div class="document-info"><strong>{{ doc.title }}</strong><small>最新版本 {{ doc.latestVersion || 1 }} · 更新于 {{ new Date(doc.updatedAt).toLocaleDateString('zh-CN') }}</small><small>{{ doc.publishedVersion ? `当前发布：版本 ${doc.publishedVersion}` : '尚未发布，用户暂不可检索' }}</small><small v-if="doc.lastError" class="document-error">{{ doc.lastError }}</small></div><span class="job-status" :class="documentStatusClass(doc)" :title="doc.lastError || ''">{{ documentStatusLabel(doc) }}</span><button v-if="doc.versionStatus === 'READY' && doc.latestVersion !== doc.publishedVersion" class="secondary-action publish-action" :disabled="knowledgeBusy" @click="publishDocumentVersion(doc)">发布版本</button></article></div><div v-else class="knowledge-empty"><div class="empty-symbol">▤</div><strong>还没有文档</strong><span>上传 PDF、DOCX、TXT 或 Markdown 文件开始入库</span><label class="secondary-action">选择文件<input type="file" accept=".pdf,.docx,.txt,.md" :disabled="knowledgeBusy" @change="uploadFile = $event.target.files?.[0] || null; uploadFile && uploadDocument()" /></label></div></template><div v-else class="knowledge-empty"><strong>选择一个知识库</strong><span>或先创建新的知识库</span></div></div>
+          <div class="knowledge-content"><template v-if="selectedKnowledgeBaseId"><div class="document-toolbar"><div><h2>{{ knowledgeBases.find(item => item.id === selectedKnowledgeBaseId)?.name }}</h2><p>{{ documents.length }} 份文档</p></div><div class="document-actions"><button class="secondary-action" type="button" @click="refreshDocuments">刷新状态</button><label class="upload-action">{{ knowledgeBusy ? '处理中…' : '上传文档' }}<input id="knowledge-file" type="file" accept=".pdf,.docx,.txt,.md" :disabled="knowledgeBusy" @change="uploadFile = $event.target.files?.[0] || null; uploadFile && uploadDocument()" /></label></div></div><div v-if="documents.length" class="document-list"><article v-for="doc in documents" :key="doc.id" class="document-row"><div class="file-mark">▤</div><div class="document-info"><strong>{{ doc.title }}</strong><small>最新版本 {{ doc.latestVersion || 1 }} · 更新于 {{ new Date(doc.updatedAt).toLocaleDateString('zh-CN') }}</small><small>{{ doc.publishedVersion ? `当前发布：版本 ${doc.publishedVersion}` : '尚未发布，用户暂不可检索' }}</small><small v-if="doc.lastError" class="document-error">{{ doc.lastError }}</small></div><button v-if="doc.jobStatus === 'FAILED' && doc.latestJobId" class="secondary-action publish-action" :disabled="knowledgeBusy" @click="retryIngestion(doc)">重新入库</button><span class="job-status" :class="documentStatusClass(doc)" :title="doc.lastError || ''">{{ documentStatusLabel(doc) }}</span><button v-if="doc.versionStatus === 'READY' && doc.latestVersion !== doc.publishedVersion" class="secondary-action publish-action" :disabled="knowledgeBusy" @click="publishDocumentVersion(doc)">发布版本</button></article></div><div v-else class="knowledge-empty"><div class="empty-symbol">▤</div><strong>还没有文档</strong><span>上传 PDF、DOCX、TXT 或 Markdown 文件开始入库</span><label class="secondary-action">选择文件<input type="file" accept=".pdf,.docx,.txt,.md" :disabled="knowledgeBusy" @change="uploadFile = $event.target.files?.[0] || null; uploadFile && uploadDocument()" /></label></div></template><div v-else class="knowledge-empty"><strong>选择一个知识库</strong><span>或先创建新的知识库</span></div></div>
         </div>
       </section>
     </template>
@@ -458,6 +511,10 @@ onMounted(async () => {
               <small>{{ citation.excerpt }}</small>
             </div>
           </div>
+          <div v-if="message.failureCode" class="answer-failure">
+            {{ message.failureCode === 'CHAT_CANCELLED' ? '回答已中止' : '回答失败' }}
+            <button type="button" :disabled="busy || !!draft" @click="draft = message.content; error = ''">重新编辑</button>
+          </div>
         </article>
         <article v-if="busy && !streamingResponse" class="message-row assistant">
           <div class="message-author">客服助手</div>
@@ -467,7 +524,7 @@ onMounted(async () => {
     </section>
 
     <footer class="composer-area">
-      <div v-if="error" class="error-message">{{ error }}</div>
+      <div v-if="error" class="error-message" role="alert">{{ error }}</div>
       <form class="composer" @submit.prevent="sendMessage">
         <textarea
           v-model="draft"
@@ -479,7 +536,8 @@ onMounted(async () => {
         ></textarea>
         <div class="composer-bottom">
           <span class="composer-hint">Shift + Enter 换行</span>
-          <button class="send-button" type="submit" :disabled="!canSend" aria-label="发送消息">↑</button>
+          <button v-if="busy" class="send-button" type="button" aria-label="停止生成" title="停止生成" @click="stopStream">■</button>
+          <button v-else class="send-button" type="submit" :disabled="!canSend" aria-label="发送消息">↑</button>
         </div>
       </form>
       <p class="disclaimer"><span>✦</span> 智能助手生成的回答仅供参考，重要事项请以正式确认为准</p>
