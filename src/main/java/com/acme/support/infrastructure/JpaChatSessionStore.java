@@ -18,6 +18,15 @@ import java.util.UUID;
 @Repository
 public class JpaChatSessionStore implements ChatSessionStore {
     private final ChatSessionJpaRepository sessions;
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager em;
+
+    @Override @Transactional
+    public void markFailed(UUID messageId, String code) {
+        em.createQuery("update ChatMessageEntity m set m.failureCode=:code where m.id=:id")
+                .setParameter("code", code).setParameter("id", messageId).executeUpdate();
+    }
+
     private final ObjectMapper objectMapper;
     public JpaChatSessionStore(ChatSessionJpaRepository sessions, ObjectMapper objectMapper) { this.sessions=sessions; this.objectMapper=objectMapper; }
 
@@ -39,7 +48,7 @@ public class JpaChatSessionStore implements ChatSessionStore {
 
     private ChatSession toDomain(ChatSessionEntity entity) {
         ChatSession session = new ChatSession(entity.getId(), entity.getOwnerId(), entity.getTenantId(), entity.getTitle(), entity.getCreatedAt(), entity.getUpdatedAt());
-        entity.getMessages().stream().map(m -> new ChatMessage(UUID.fromString(m.getId().toString()), ChatMessage.Role.valueOf(m.getRole()), m.getContent(), m.getCreatedAt(), citations(m.getCitationsJson()))).forEach(session::add);
+        entity.getMessages().stream().map(m -> new ChatMessage(UUID.fromString(m.getId().toString()), ChatMessage.Role.valueOf(m.getRole()), m.getContent(), m.getCreatedAt(), citations(m.getCitationsJson()), m.getFailureCode())).forEach(session::add);
         return session;
     }
 

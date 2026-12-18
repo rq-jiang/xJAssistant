@@ -12,6 +12,8 @@ import java.util.UUID;
 
 @Component
 public class ExpiredKnowledgeJobRecovery {
+    @org.springframework.beans.factory.annotation.Value("${app.knowledge.ingestion.max-attempts:5}")
+    private int maxAttempts;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
 
@@ -24,14 +26,20 @@ public class ExpiredKnowledgeJobRecovery {
     public void requeueExpiredJobs() {
         transactions.executeWithoutResult(status -> {
             List<ExpiredJob> jobs = jdbc.query("""
-                    SELECT j.id, j.document_version_id FROM knowledge_ingestion_job j
+                    SELECT j.id, j.document_version_id, j.attempt_count FROM knowledge_ingestion_job j
                     WHERE j.status='PROCESSING' AND j.lease_until < now()
                     ORDER BY j.started_at
                     FOR UPDATE OF j SKIP LOCKED
                     LIMIT 20
                     """, (rs, row) -> new ExpiredJob(rs.getObject("id", UUID.class),
-                    rs.getObject("document_version_id", UUID.class)));
+                    rs.getObject("document_version_id", UUID.class), rs.getInt("attempt_count")));
             for (ExpiredJob job : jobs) {
+                if (job.attempts()>=maxAttempts) {
+                    String error="任务多次超时，请检查服务后手动重试。";
+                    jdbc.update("UPDATE knowledge_ingestion_job SET status='FAILED',finished_at=now(),lease_until=NULL,last_error=? WHERE id=?",error,job.id());
+                    jdbc.update("UPDATE knowledge_document_version SET status='FAILED',processed_at=now(),error_message=? WHERE id=?",error,job.versionId());
+                    continue;
+                }
                 Instant now = Instant.now();
                 jdbc.update("""
                         UPDATE knowledge_ingestion_job
@@ -47,5 +55,5 @@ public class ExpiredKnowledgeJobRecovery {
         });
     }
 
-    private record ExpiredJob(UUID id, UUID versionId) {}
+    private record ExpiredJob(UUID id, UUID versionId, int attempts) {}
 }

@@ -29,16 +29,33 @@ public class SecurityConfiguration {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, com.fasterxml.jackson.databind.ObjectMapper json) throws Exception {
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**", "/actuator/health", "/actuator/health/**").permitAll()
-                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/**", "/actuator/metrics", "/actuator/metrics/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .anyRequest().authenticated())
-                .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint((req,res,ex) -> reject(res,json,401))
+                        .accessDeniedHandler((req,res,ex) -> reject(res,json,403)))
+                .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
+                        .authenticationEntryPoint((req,res,ex) -> reject(res,json,401))
+                        .accessDeniedHandler((req,res,ex) -> reject(res,json,403)))
                 .build();
+    }
+
+    private void reject(jakarta.servlet.http.HttpServletResponse res, com.fasterxml.jackson.databind.ObjectMapper json,
+                        int status) throws java.io.IOException {
+        org.slf4j.LoggerFactory.getLogger(getClass()).info("traceId={} auth status={}", org.slf4j.MDC.get("traceId"),status);
+        res.setStatus(status);
+        res.setContentType("application/json");
+        if (status==401) res.setHeader("WWW-Authenticate","Bearer");
+        var failure=status==401
+                ? new com.acme.support.application.Failure(401,"UNAUTHORIZED","登录已过期，请重新登录。",false)
+                : new com.acme.support.application.Failure(403,"FORBIDDEN","没有权限执行此操作。",false);
+        json.writeValue(res.getOutputStream(),failure.body(org.slf4j.MDC.get("traceId")));
     }
 }

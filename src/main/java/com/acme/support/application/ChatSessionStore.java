@@ -9,5 +9,6 @@ public interface ChatSessionStore {
     ChatSession save(ChatSession session);
     Optional<ChatSession> find(UUID id, UUID ownerId);
     List<ChatSession> findAll(UUID ownerId);
+    void markFailed(UUID messageId, String code);
     void delete(UUID id, UUID ownerId);
 }

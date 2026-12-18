@@ -62,6 +62,12 @@ public class KnowledgeAdminController {
         knowledge.publishVersion(tenantId(jwt), knowledgeBaseId, documentId, versionId);
     }
 
+    @PostMapping("/knowledge-ingestion-jobs/{jobId}/retry")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public KnowledgeAdminService.IngestionJobView retry(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID jobId) {
+        return knowledge.retryJob(tenantId(jwt),jobId);
+    }
+
     @GetMapping("/knowledge-ingestion-jobs/{jobId}")
     public KnowledgeAdminService.IngestionJobView job(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID jobId) {
         return knowledge.getJob(tenantId(jwt), jobId);

@@ -29,12 +29,26 @@ public class RagAnswerProvider implements AnswerProvider {
     private final KnowledgeRetriever retriever;
     private final OllamaChatModel chatModel;
     private final RagAnswerCache answerCache;
+    private final io.micrometer.core.instrument.Counter cacheErrors;
     private final TenantKnowledgeRevisionService knowledgeRevisions;
 
     public RagAnswerProvider(KnowledgeRetriever retriever, OllamaChatModel chatModel,
-                             RagAnswerCache answerCache, TenantKnowledgeRevisionService knowledgeRevisions) {
+                             RagAnswerCache answerCache, TenantKnowledgeRevisionService knowledgeRevisions,
+                             io.micrometer.core.instrument.MeterRegistry metrics) {
+        this.cacheErrors=metrics.counter("rag.cache.errors");
         this.retriever=retriever; this.chatModel=chatModel;
         this.answerCache=answerCache; this.knowledgeRevisions=knowledgeRevisions;
+    }
+
+    private <T> T cache(java.util.function.Supplier<T> operation, T fallback) {
+        try {
+            return operation.get();
+        } catch (RuntimeException ex) {
+            cacheErrors.increment();
+            org.slf4j.LoggerFactory.getLogger(getClass()).warn("traceId={} cache bypassed",
+                    org.slf4j.MDC.get("traceId"),ex);
+            return fallback;
+        }
     }
 
     @Override
@@ -46,10 +60,10 @@ public class RagAnswerProvider implements AnswerProvider {
     public AnswerResult stream(String question, List<ChatMessage> conversation, UUID tenantId, Consumer<String> onToken) {
         List<ChatMessage> history=conversation.size()>0 ? conversation.subList(0, conversation.size()-1) : List.of();
         boolean cacheable=history.isEmpty() && answerCache.isEnabled();
-        long revision=cacheable ? knowledgeRevisions.current(tenantId) : -1;
+        long revision=cacheable ? cache(() -> knowledgeRevisions.current(tenantId), -1L) : -1;
         String fingerprint=chatModel.cacheFingerprint(PROMPT_VERSION+SYSTEM_PROMPT+retriever.embeddingModelKey());
-        if (cacheable) {
-            var exact=answerCache.findExact(tenantId, question, fingerprint);
+        if (revision>0) {
+            var exact=cache(() -> answerCache.findExact(tenantId, question, fingerprint), java.util.Optional.<RagAnswerCache.CachedAnswer>empty());
             if (exact.isPresent()) {
                 RagAnswerCache.CachedAnswer cached=exact.get();
                 onToken.accept(cached.content());
@@ -58,8 +72,8 @@ public class RagAnswerProvider implements AnswerProvider {
         }
 
         float[] queryVector=retriever.embedQuery(question);
-        if (cacheable) {
-            var similar=answerCache.findSimilar(tenantId, queryVector, fingerprint);
+        if (revision>0) {
+            var similar=cache(() -> answerCache.findSimilar(tenantId, queryVector, fingerprint), java.util.Optional.<RagAnswerCache.CachedAnswer>empty());
             if (similar.isPresent()) {
                 RagAnswerCache.CachedAnswer cached=similar.get();
                 onToken.accept(cached.content());
@@ -93,7 +107,10 @@ public class RagAnswerProvider implements AnswerProvider {
                 new OllamaChatModel.ChatTurn(message.role()==ChatMessage.Role.USER ? "user" : "assistant", message.content())));
         turns.add(new OllamaChatModel.ChatTurn("user", prompt));
         String answer=chatModel.stream(SYSTEM_PROMPT, turns, onToken);
-        if (cacheable) answerCache.store(tenantId, revision, question, queryVector, fingerprint, answer, citations);
+        if (revision>0) cache(() -> {
+            answerCache.store(tenantId, revision, question, queryVector, fingerprint, answer, citations);
+            return true;
+        }, false);
         return new AnswerResult(answer, citations);
     }
 }

@@ -30,14 +30,19 @@ public class GatewaySecurityConfiguration {
         return decoder;
     }
     @Bean
-    SecurityWebFilterChain gatewaySecurity(ServerHttpSecurity http) {
+    SecurityWebFilterChain gatewaySecurity(ServerHttpSecurity http, GatewayErrors errors) {
         return http.csrf(ServerHttpSecurity.CsrfSpec::disable)
                 .securityContextRepository(NoOpServerSecurityContextRepository.getInstance())
                 .authorizeExchange(auth -> auth
                         .pathMatchers("/api/auth/**", "/actuator/health", "/actuator/health/**").permitAll()
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .anyExchange().authenticated())
-                .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> {}))
+                .exceptionHandling(handler -> handler
+                        .authenticationEntryPoint((exchange,ex) -> errors.reject(exchange,401))
+                        .accessDeniedHandler((exchange,ex) -> errors.reject(exchange,403)))
+                .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> {})
+                        .authenticationEntryPoint((exchange,ex) -> errors.reject(exchange,401))
+                        .accessDeniedHandler((exchange,ex) -> errors.reject(exchange,403)))
                 .build();
     }
 }

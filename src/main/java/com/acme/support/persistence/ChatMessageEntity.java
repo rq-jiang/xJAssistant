@@ -13,6 +13,8 @@ public class ChatMessageEntity {
     @Column(nullable=false, columnDefinition="text") private String content;
     @Column(name="created_at", nullable=false) private Instant createdAt;
     @Column(name="citations_json", nullable=false, columnDefinition="text") private String citationsJson = "[]";
+    @Column(name="failure_code", length=64) private String failureCode;
+    public String getFailureCode() { return failureCode; }
     protected ChatMessageEntity() {}
     public ChatMessageEntity(UUID id, String role, String content, Instant createdAt, String citationsJson) { this.id=id; this.role=role; this.content=content; this.createdAt=createdAt; this.citationsJson=citationsJson; }
     public UUID getId() { return id; }

@@ -51,6 +51,14 @@ public class OllamaChatModel {
     }
 
     public String stream(String system, List<ChatTurn> turns, Consumer<String> onToken) {
+        try {
+            return generate(system, turns, onToken);
+        } catch (org.springframework.web.client.RestClientException | IllegalStateException ex) {
+            throw new com.acme.support.application.Failure.ModelFailure("GENERATION","回答生成",ex);
+        }
+    }
+
+    private String generate(String system, List<ChatTurn> turns, Consumer<String> onToken) {
         List<OllamaMessage> messages=new java.util.ArrayList<>();
         messages.add(new OllamaMessage("system", system));
         turns.forEach(turn -> messages.add(new OllamaMessage(turn.role(), turn.content())));
@@ -59,7 +67,8 @@ public class OllamaChatModel {
                 .body(new ChatRequest(model, messages, true, think, "10m", new Options(temperature, maxTokens)))
                 .exchange((request, response) -> {
                     if (!response.getStatusCode().is2xxSuccessful()) {
-                        throw new IllegalStateException("Ollama 聊天接口返回 HTTP "+response.getStatusCode().value());
+                        throw new org.springframework.web.client.RestClientResponseException(
+                                "Ollama HTTP error", response.getStatusCode(), "", null, null, null);
                     }
                     try (BufferedReader reader=new BufferedReader(new InputStreamReader(response.getBody(), StandardCharsets.UTF_8))) {
                         String line;
@@ -72,12 +81,15 @@ public class OllamaChatModel {
                                 answer.append(token);
                                 onToken.accept(token);
                             }
-                            if (Boolean.TRUE.equals(chunk.done())) break;
+                            if (Boolean.TRUE.equals(chunk.done())) {
+                                if ("length".equals(chunk.doneReason())) throw new IllegalStateException("生成长度超限");
+                                return Boolean.TRUE;
+                            }
                         }
                     } catch (IOException ex) {
                         throw new IllegalStateException("读取 Ollama 流式响应失败", ex);
                     }
-                    return null;
+                    throw new IllegalStateException("模型未发送完成标记");
                 });
         if (answer.toString().isBlank()) {
             throw new IllegalStateException("Ollama 聊天模型没有返回有效回答");
@@ -101,7 +113,7 @@ public class OllamaChatModel {
     private record ChatRequest(String model, List<OllamaMessage> messages, boolean stream, boolean think,
                                @JsonProperty("keep_alive") String keepAlive, Options options) {}
     @JsonIgnoreProperties(ignoreUnknown=true)
-    private record OllamaStreamChunk(ResponseMessage message, Boolean done, String error) {}
+    private record OllamaStreamChunk(ResponseMessage message, Boolean done, @JsonProperty("done_reason") String doneReason, String error) {}
     @JsonIgnoreProperties(ignoreUnknown=true)
     private record ResponseMessage(String role, String content) {}
 }

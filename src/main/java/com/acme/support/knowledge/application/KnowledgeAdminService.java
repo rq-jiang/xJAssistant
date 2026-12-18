@@ -119,6 +119,32 @@ public class KnowledgeAdminService {
         return saveUpload(tenantId, userId, knowledgeBaseId, documentId, file);
     }
 
+    public IngestionJobView retryJob(UUID tenantId, UUID jobId) {
+        return transactions.execute(status -> {
+            var versions=jdbc.query("""
+                    SELECT v.id FROM knowledge_ingestion_job j
+                    JOIN knowledge_document_version v ON v.id=j.document_version_id
+                    JOIN knowledge_document d ON d.id=v.document_id
+                    WHERE j.id=? AND d.tenant_id=? AND d.archived_at IS NULL
+                      AND j.status='FAILED' AND v.status='FAILED'
+                      AND NOT EXISTS (SELECT 1 FROM knowledge_ingestion_job newer
+                          WHERE newer.document_version_id=v.id AND newer.created_at>j.created_at)
+                    FOR UPDATE OF v
+                    """, (rs,row) -> rs.getObject(1,UUID.class),jobId,tenantId);
+            if (versions.isEmpty()) throw new KnowledgeInputException("该任务不可重试，请刷新任务状态。");
+            UUID versionId=versions.getFirst();
+            UUID next=UUID.randomUUID();
+            jdbc.update("UPDATE knowledge_document_version SET status='QUEUED',error_message=NULL,processed_at=NULL WHERE id=?",versionId);
+            jdbc.update("""
+                    INSERT INTO knowledge_ingestion_job(id,document_version_id,status,stage,created_at)
+                    VALUES (?,?,'QUEUED','PARSE',now())
+                    """,next,versionId);
+            jdbc.update("INSERT INTO knowledge_outbox_event(event_id,job_id,event_type,created_at) VALUES(?,?,?,now())",
+                    UUID.randomUUID(),next,"KNOWLEDGE_INGESTION_REQUESTED");
+            return getJob(tenantId,next);
+        });
+    }
+
     public IngestionJobView getJob(UUID tenantId, UUID jobId) {
         IngestionJobView job=jdbc.query("""
                 SELECT j.id, j.document_version_id, j.status, j.stage, j.attempt_count, j.last_error,

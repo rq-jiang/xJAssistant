@@ -20,7 +20,12 @@ public class ChatService {
 
     private final ChatSessionStore store;
     private final AnswerProvider answerProvider;
-    public ChatService(ChatSessionStore store, AnswerProvider answerProvider) { this.store=store; this.answerProvider=answerProvider; }
+    private final io.micrometer.core.instrument.MeterRegistry metrics;
+    public ChatService(ChatSessionStore store, AnswerProvider answerProvider, io.micrometer.core.instrument.MeterRegistry metrics) {
+        this.store=store;
+        this.answerProvider=answerProvider;
+        this.metrics=metrics;
+    }
 
     public List<ChatSession> sessions(UUID ownerId) { return store.findAll(ownerId); }
     public ChatSession create(UUID ownerId, UUID tenantId) {
@@ -29,34 +34,44 @@ public class ChatService {
     }
     public ChatSession get(UUID id, UUID ownerId) { return store.find(id, ownerId).orElseThrow(() -> new SessionNotFoundException(id)); }
     public ChatSession send(UUID id, UUID ownerId, UUID tenantId, String text) {
-        ChatSession session=get(id, ownerId);
-        if (!session.tenantId().equals(tenantId)) throw new SessionNotFoundException(id);
-        Instant now=Instant.now();
-        session.add(new ChatMessage(UUID.randomUUID(), ChatMessage.Role.USER, text, now));
-        if (session.messages().size()==1) session.title(text.length()>80 ? text.substring(0,80)+"…" : text);
-        AnswerProvider.AnswerResult answer=isGreeting(text)
-                ? new AnswerProvider.AnswerResult(GREETING_REPLY, List.of())
-                : answerProvider.answer(text, session.messages(), tenantId);
-        session.add(new ChatMessage(UUID.randomUUID(), ChatMessage.Role.ASSISTANT, answer.content(), Instant.now(), answer.citations()));
-        return store.save(session);
+        return stream(id, ownerId, tenantId, text, ignored -> {});
     }
 
     public ChatSession stream(UUID id, UUID ownerId, UUID tenantId, String text, Consumer<String> onToken) {
         ChatSession session=get(id, ownerId);
         if (!session.tenantId().equals(tenantId)) throw new SessionNotFoundException(id);
         Instant now=Instant.now();
-        session.add(new ChatMessage(UUID.randomUUID(), ChatMessage.Role.USER, text, now));
+        UUID messageId=UUID.randomUUID();
+        long started=System.nanoTime();
+        session.add(new ChatMessage(messageId, ChatMessage.Role.USER, text, now));
         if (session.messages().size()==1) session.title(text.length()>80 ? text.substring(0,80)+"…" : text);
         session=store.save(session);
-        AnswerProvider.AnswerResult answer;
-        if (isGreeting(text)) {
-            onToken.accept(GREETING_REPLY);
-            answer=new AnswerProvider.AnswerResult(GREETING_REPLY, List.of());
-        } else {
-            answer=answerProvider.stream(text, session.messages(), tenantId, onToken);
+        try {
+            AnswerProvider.AnswerResult answer;
+            if (isGreeting(text)) {
+                onToken.accept(GREETING_REPLY);
+                answer=new AnswerProvider.AnswerResult(GREETING_REPLY, List.of());
+            } else {
+                answer=answerProvider.stream(text, session.messages().stream()
+                        .filter(message -> message.failureCode()==null).toList(), tenantId, onToken);
+            }
+            session.add(new ChatMessage(UUID.randomUUID(), ChatMessage.Role.ASSISTANT, answer.content(), Instant.now(), answer.citations()));
+            ChatSession saved=store.save(session);
+            metrics.timer("chat.answer","result","SUCCESS").record(System.nanoTime()-started,java.util.concurrent.TimeUnit.NANOSECONDS);
+            return saved;
+        } catch (RuntimeException ex) {
+            String code=Failure.classify(ex).code();
+            metrics.timer("chat.answer","result",code).record(System.nanoTime()-started,java.util.concurrent.TimeUnit.NANOSECONDS);
+            boolean interrupted=Thread.interrupted();
+            try {
+                store.markFailed(messageId, code);
+            } catch (RuntimeException persistenceError) {
+                ex.addSuppressed(persistenceError);
+            } finally {
+                if (interrupted) Thread.currentThread().interrupt();
+            }
+            throw ex;
         }
-        session.add(new ChatMessage(UUID.randomUUID(), ChatMessage.Role.ASSISTANT, answer.content(), Instant.now(), answer.citations()));
-        return store.save(session);
     }
 
     private boolean isGreeting(String text) {

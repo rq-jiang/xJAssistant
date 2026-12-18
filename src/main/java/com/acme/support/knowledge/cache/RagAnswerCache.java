@@ -79,7 +79,7 @@ public class RagAnswerCache {
                       String generationFingerprint, String answer, List<AnswerCitation> citations) {
         if (!enabled || citations==null || citations.isEmpty() || answer==null || answer.isBlank()) return;
         String normalized=normalize(question);
-        if (normalized.isBlank()) return;
+        if (normalized.isBlank() || normalized.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>2400) return;
         String citationsJson;
         try { citationsJson=objectMapper.writeValueAsString(citations); }
         catch (IOException ex) { throw new IllegalStateException("无法序列化问答缓存引用", ex); }
@@ -94,7 +94,7 @@ public class RagAnswerCache {
                     answer=EXCLUDED.answer, citations_json=EXCLUDED.citations_json,
                     hit_count=0, created_at=now(), last_hit_at=NULL, expires_at=EXCLUDED.expires_at
                 """, UUID.randomUUID(), normalized, question, toPgVector(vector), generationFingerprint,
-                answer, citationsJson, Instant.now().plus(ttl), tenantId, revision);
+                answer, citationsJson, java.sql.Timestamp.from(Instant.now().plus(ttl)), tenantId, revision);
     }
 
     @Scheduled(fixedDelayString="${app.rag.cache.cleanup-interval:3600000}")

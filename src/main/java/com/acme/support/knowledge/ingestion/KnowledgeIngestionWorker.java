@@ -4,6 +4,7 @@ import com.acme.support.knowledge.messaging.KnowledgeMessagingConfiguration;
 import com.acme.support.knowledge.messaging.KnowledgeOutboxPublisher.KnowledgeIngestionRequested;
 import com.acme.support.knowledge.storage.DocumentObjectStore;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.acme.support.application.Failure;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.core.Message;
@@ -33,8 +34,9 @@ public class KnowledgeIngestionWorker {
     private final ObjectMapper objectMapper;
     private final int embeddingBatchSize;
     private final int maxAttempts;
+    private final io.micrometer.core.instrument.MeterRegistry metrics;
 
-    public KnowledgeIngestionWorker(JdbcTemplate jdbc, DocumentObjectStore objectStore, TikaDocumentParser parser,
+    public KnowledgeIngestionWorker(io.micrometer.core.instrument.MeterRegistry metrics, JdbcTemplate jdbc, DocumentObjectStore objectStore, TikaDocumentParser parser,
                                     HeadingAwareChunker chunker, EmbeddingProvider embeddingProvider,
                                     TransactionTemplate transactions, ObjectMapper objectMapper,
                                     @Value("${app.knowledge.embedding.batch-size:32}") int embeddingBatchSize,
@@ -48,6 +50,7 @@ public class KnowledgeIngestionWorker {
         this.objectMapper = objectMapper;
         this.embeddingBatchSize = embeddingBatchSize;
         this.maxAttempts = maxAttempts;
+        this.metrics=metrics;
     }
 
     @RabbitListener(id = "knowledge-ingestion-listener", queues = KnowledgeMessagingConfiguration.QUEUE, autoStartup = "false")
@@ -87,11 +90,15 @@ public class KnowledgeIngestionWorker {
             persistChunksAndEmbeddings(jobId, source, parsed, chunks);
             log.info("Knowledge ingestion job {} completed: {} chunks, model {}", jobId, chunks.size(), embeddingProvider.modelKey());
         } catch (TikaDocumentParser.DocumentParseException ex) {
-            failPermanently(jobId, source.versionId(), ex.getMessage());
+            failPermanently(jobId, source.versionId(), "文档解析失败，请检查格式、文件完整性或是否需要 OCR。");
+            metrics.counter("knowledge.ingestion.attempt.errors","code","PARSE_FAILED").increment();
             log.warn("Knowledge ingestion job {} failed during parsing: {}", jobId, ex.getMessage());
         } catch (Exception ex) {
-            String error = safeMessage(ex);
-            if (attempt >= maxAttempts) {
+            Failure failure=Failure.classify(ex);
+            String error=ex instanceof IOException ? "读取原文件失败，请检查文件存储。" : failure.message();
+            metrics.counter("knowledge.ingestion.attempt.errors","code",failure.code()).increment();
+            log.warn("jobId={} attempt={} code={}",jobId,attempt,failure.code(),ex);
+            if (attempt >= maxAttempts || (!failure.retryable() && !(ex instanceof IOException))) {
                 failPermanently(jobId, source.versionId(), error);
                 log.error("Knowledge ingestion job {} exhausted {} attempts: {}", jobId, attempt, error);
                 return;
@@ -184,13 +191,17 @@ public class KnowledgeIngestionWorker {
     }
 
     private void markRetryable(UUID jobId, UUID versionId, String error) {
-        jdbc.update("UPDATE knowledge_ingestion_job SET status='QUEUED', lease_until=NULL, last_error=? WHERE id=?", error, jobId);
-        jdbc.update("UPDATE knowledge_document_version SET status='QUEUED', error_message=? WHERE id=?", error, versionId);
+        transactions.executeWithoutResult(status -> {
+            jdbc.update("UPDATE knowledge_ingestion_job SET status='QUEUED', lease_until=NULL, last_error=? WHERE id=?", error, jobId);
+            jdbc.update("UPDATE knowledge_document_version SET status='QUEUED', error_message=? WHERE id=?", error, versionId);
+        });
     }
 
     private void failPermanently(UUID jobId, UUID versionId, String error) {
-        jdbc.update("UPDATE knowledge_ingestion_job SET status='FAILED', finished_at=now(), lease_until=NULL, last_error=? WHERE id=?", error, jobId);
-        jdbc.update("UPDATE knowledge_document_version SET status='FAILED', processed_at=now(), error_message=? WHERE id=?", error, versionId);
+        transactions.executeWithoutResult(status -> {
+            jdbc.update("UPDATE knowledge_ingestion_job SET status='FAILED', finished_at=now(), lease_until=NULL, last_error=? WHERE id=?", error, jobId);
+            jdbc.update("UPDATE knowledge_document_version SET status='FAILED', processed_at=now(), error_message=? WHERE id=?", error, versionId);
+        });
     }
 
     private void validateDetectedType(String filename, String detectedType) {
@@ -211,11 +222,6 @@ public class KnowledgeIngestionWorker {
             value.append(Float.toString(vector[i]));
         }
         return value.append(']').toString();
-    }
-
-    private static String safeMessage(Exception ex) {
-        String message = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
-        return message.length() > 2000 ? message.substring(0, 2000) : message;
     }
 
     private record SourceDocument(UUID jobId, UUID versionId, UUID tenantId, UUID knowledgeBaseId,

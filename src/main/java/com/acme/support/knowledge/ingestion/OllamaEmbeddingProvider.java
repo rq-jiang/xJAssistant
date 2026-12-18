@@ -49,6 +49,14 @@ public class OllamaEmbeddingProvider implements EmbeddingProvider {
 
     @Override
     public List<float[]> embed(List<String> texts) {
+        try {
+            return requestVectors(texts);
+        } catch (RuntimeException ex) {
+            throw new com.acme.support.application.Failure.ModelFailure("EMBEDDING","文本向量化",ex);
+        }
+    }
+
+    private List<float[]> requestVectors(List<String> texts) {
         EmbedResponse response = client.post().uri("/api/embed")
                 .body(new EmbedRequest(model, texts, false, "10m"))
                 .retrieve().body(EmbedResponse.class);

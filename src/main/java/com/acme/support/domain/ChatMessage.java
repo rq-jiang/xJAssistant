@@ -3,7 +3,10 @@ package com.acme.support.domain;
 import java.time.Instant;
 import java.util.UUID;
 
-public record ChatMessage(UUID id, Role role, String content, Instant createdAt, java.util.List<AnswerCitation> citations) {
+public record ChatMessage(UUID id, Role role, String content, Instant createdAt, java.util.List<AnswerCitation> citations, String failureCode) {
+    public ChatMessage(UUID id, Role role, String content, Instant createdAt, java.util.List<AnswerCitation> citations) {
+        this(id, role, content, createdAt, citations, null);
+    }
     public ChatMessage(UUID id, Role role, String content, Instant createdAt) {
         this(id, role, content, createdAt, java.util.List.of());
     }
