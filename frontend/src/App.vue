@@ -1,6 +1,9 @@
 <script setup>
 import { computed, nextTick, onMounted, ref } from 'vue'
 
+const props = defineProps({ initialNotice: { type: String, default: '' } })
+const emit = defineEmits(['logout'])
+const sessionLifetime = new AbortController()
 const sessions = ref([])
 const currentId = ref(null)
 const currentSession = ref(null)
@@ -14,7 +17,7 @@ const authenticated = computed(() => Boolean(token.value) && (view.value !== 'kn
 const draft = ref('')
 const busy = ref(false)
 const streamingResponse = ref(false)
-const error = ref('')
+const error = ref(props.initialNotice)
 const messagesEl = ref(null)
 const canSend = computed(() => draft.value.trim().length > 0 && !busy.value)
 const knowledgeBases = ref([])
@@ -47,8 +50,7 @@ function setView(next) {
 
 function expireSessionOnUnauthorized(path, response, requestToken) {
   if (response.status !== 401 || !requestToken || path.startsWith('/api/auth/')) return false
-  logout()
-  error.value = failureMessage({ message: '会话已过期，请重新登录。' }, response.headers.get('X-Trace-Id'))
+  logout(failureMessage({ message: '会话已过期，请重新登录。' }, response.headers.get('X-Trace-Id')))
   return true
 }
 
@@ -60,7 +62,10 @@ function failureMessage(body, traceId) {
 
 async function request(path, options) {
   try {
-    return await fetch(path, options)
+    const signal = AbortSignal.any([sessionLifetime.signal, options.signal])
+    const response = await fetch(path, { ...options, signal })
+    sessionLifetime.signal.throwIfAborted()
+    return response
   } catch (e) {
     if (options.signal?.reason?.name === 'TimeoutError') throw new Error('请求超时，请刷新确认操作结果。')
     if (options.signal?.aborted) throw e
@@ -82,7 +87,9 @@ async function api(path, options = {}) {
     const body = await response.json().catch(() => ({}))
     throw new Error(failureMessage(body, response.headers.get('X-Trace-Id')))
   }
-  return response.status === 204 ? null : response.json()
+  const result = response.status === 204 ? null : await response.json()
+  sessionLifetime.signal.throwIfAborted()
+  return result
 }
 
 function updateSession(session) {
@@ -128,6 +135,7 @@ async function authenticate() {
   error.value = ''
   try {
     const result = await api(`/api/auth/${authMode.value}`, { method: 'POST', body: JSON.stringify(authForm.value) })
+    authForm.value = { username: '', password: '' }
     if (view.value === 'knowledge' && result.role !== 'ADMIN') {
       throw new Error('该账户没有知识库管理员权限，请使用管理员账户登录。')
     }
@@ -154,12 +162,15 @@ async function authenticate() {
   } catch (e) { error.value = e.message }
 }
 
-function logout() {
+function logout(message = '') {
+  if (sessionLifetime.signal.aborted) return
+  sessionLifetime.abort()
+  stopStream()
   sessionStorage.removeItem('support-chat-token')
   sessionStorage.removeItem('support-chat-role')
-  token.value = ''; currentId.value = null; currentSession.value = null; sessions.value = []
-  historyOpen.value = false
-  userRole.value = ''
+  token.value = ''
+  error.value = message
+  emit('logout', message)
 }
 
 async function loadKnowledgeBases() {
@@ -410,7 +421,7 @@ onMounted(async () => {
   if (!token.value) return
   if (view.value === 'knowledge') {
     if (userRole.value !== 'ADMIN') { logout(); return }
-    try { await loadKnowledgeBases() } catch (e) { logout(); error.value = e.message }
+    try { await loadKnowledgeBases() } catch (e) { logout(e.message) }
     return
   }
   try {
@@ -420,8 +431,7 @@ onMounted(async () => {
     if (rememberedSession) await openSession(rememberedSession.id)
     else if (sessions.value.length) await openSession(sessions.value[0].id)
   } catch (e) {
-    logout()
-    error.value = e.message
+    logout(e.message)
   }
 })
 </script>
@@ -442,7 +452,7 @@ onMounted(async () => {
       </form>
     </section>
     <template v-else-if="view === 'knowledge'">
-      <header class="topbar"><div class="conversation-name"><span class="brand-mark">K</span><span>知识库管理</span><span class="admin-badge">管理员</span></div><div class="topbar-actions"><button class="new-conversation" @click="setView('chat')">客服问答</button><button class="logout-button" @click="logout">退出</button></div></header>
+      <header class="topbar"><div class="conversation-name"><span class="brand-mark">K</span><span>知识库管理</span><span class="admin-badge">管理员</span></div><div class="topbar-actions"><button class="new-conversation" @click="setView('chat')">客服问答</button><button class="logout-button" @click="logout()">退出</button></div></header>
       <section class="knowledge-page">
         <div class="knowledge-heading"><div><div class="welcome-kicker"><span></span> KNOWLEDGE CONSOLE</div><h1>企业知识库</h1><p>创建知识库并上传企业资料，查看每份文档的入库状态。</p></div><button class="primary-action" @click="creatingKnowledgeBase = !creatingKnowledgeBase">＋ 新建知识库</button></div>
         <form v-if="creatingKnowledgeBase" class="knowledge-create" @submit.prevent="createKnowledgeBase"><label>知识库名称<input v-model="knowledgeForm.name" maxlength="120" placeholder="例如：产品与服务手册" required /></label><label>描述<textarea v-model="knowledgeForm.description" maxlength="2000" rows="2" placeholder="说明知识库适用的业务范围（选填）"></textarea></label><div class="form-actions"><button type="button" class="secondary-action" @click="creatingKnowledgeBase = false">取消</button><button class="primary-action" :disabled="knowledgeBusy">创建知识库</button></div></form>
@@ -468,7 +478,7 @@ onMounted(async () => {
       </nav>
       <div class="history-sidebar-footer">
         <button v-if="userRole === 'ADMIN'" type="button" :disabled="busy" @click="setView('knowledge'); historyOpen = false">知识库管理</button>
-        <button type="button" :disabled="busy" @click="logout">退出登录</button>
+        <button type="button" :disabled="busy" @click="logout()">退出登录</button>
       </div>
     </aside>
     <button v-if="historyOpen" class="sidebar-backdrop" aria-label="关闭历史会话" @click="historyOpen = false"></button>

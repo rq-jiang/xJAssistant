@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "test": "node --test",
     "dev": "vite --host 0.0.0.0",
     "build": "vite build"
   },
@@ -12,6 +13,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.2.1",
+    "playwright-core": "^1.66.1",
     "vite": "^6.0.7"
   }
 }
