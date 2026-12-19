@@ -1,0 +1,172 @@
+v1.0 2026-12-20 本地复验输出摘录，分组整理，全部为隔离测试样本。
+red 为修复前第一次运行，green 为修复并补充币种样本后再次运行。
+问答行依次记录问题、请求秒数、模型请求、结果与引用数。
+模型请求字段为路径、向量输入条数、代理模式、生成请求的消息条数。
+real 为透传。其余模式见 retest.md。空列表表示未发起推理。
+--- frontend ---
+✔ 退出和 401 隔离登录、会话与知识库状态 (4598.697417ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4854.16525
+--- red ---
+[ERROR] Tests run: 5, Failures: 3, Errors: 0, Skipped: 0, Time elapsed: 2.110 s <<< FAILURE! -- in com.acme.support.knowledge.ingestion.TikaDocumentParserTest
+[ERROR] Tests run: 15, Failures: 14, Errors: 0, Skipped: 0, Time elapsed: 0.666 s <<< FAILURE! -- in com.acme.support.knowledge.generation.RagAnswerProviderTest
+[ERROR] Tests run: 20, Failures: 17, Errors: 0, Skipped: 0
+--- green ---
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.679 s -- in com.acme.support.knowledge.ingestion.TikaDocumentParserTest
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.674 s -- in com.acme.support.knowledge.generation.RagAnswerProviderTest
+[INFO] Tests run: 23, Failures: 0, Errors: 0, Skipped: 0
+--- qa ---
+auth 401 AUTHENTICATION_FAILED 该用户名已被使用
+auth 401 AUTHENTICATION_FAILED 用户名或密码错误
+admin 403 FORBIDDEN 没有权限执行此操作。
+sessions 401 UNAUTHORIZED 登录已过期，请重新登录。
+sessions 404 SESSION_NOT_FOUND 找不到此会话，请重新选择。
+sessions 404 SESSION_NOT_FOUND 找不到此会话，请重新选择。
+auth 401 AUTHENTICATION_FAILED 用户名或密码错误
+sessions 400 INVALID_REQUEST 消息不能为空，且不能超过 4000 个字符。
+sessions 400 INVALID_REQUEST 消息不能为空，且不能超过 4000 个字符。
+你好！ 0.04 [] 你好！我是企业智能客服，请问有什么可以帮您？ 0
+sessions 404 SESSION_NOT_FOUND 找不到此会话，请重新选择。
+admin 400 INVALID_KNOWLEDGE_INPUT 该知识库名称已存在
+admin 400 INVALID_KNOWLEDGE_INPUT 请选择一个非空文件
+admin 400 INVALID_KNOWLEDGE_INPUT 仅支持 PDF、DOCX、TXT 和 Markdown 文件
+SUCCEEDED 1 COMPLETE None
+差旅报销材料|1024|差旅报销需要提交电子发票和蓝色审批单。
+差旅报销审批金额|1024|差旅报销额度1.
+5万元由主管审批，15万元由总经理审批。
+差旅报销需要哪些材料？ 0.1 ['["/api/embed",1,"real",null]'] 知识库中暂时没有找到足够可靠的相关资料。请换个问法，或联系人工客服。 0
+差旅报销需要哪些材料？ 6.25 ['["/api/embed",1,"real",null]', '["/api/chat",null,"real",2]'] 差旅报销需要提交电子发票和蓝色审批单 [1]。 2
+restored True
+差旅报销需要哪些材料？ 0.03 [] 差旅报销需要提交电子发票和蓝色审批单 [1]。 2
+差旅报销需要哪些材料呢？ 0.09 ['["/api/embed",1,"real",null]'] 差旅报销需要提交电子发票和蓝色审批单 [1]。 2
+差旅报销额度1.5万元由谁审批？ 2.26 ['["/api/embed",1,"real",null]', '["/api/chat",null,"real",2]'] 根据差旅制度，差旅报销额度为 1.5 万元时，由主管进行审批 [1]。 2
+差旅报销额度15万元由谁审批？ 1.95 ['["/api/embed",1,"real",null]', '["/api/chat",null,"real",2]'] 根据差旅制度，差旅报销额度在 15 万元时由总经理审批 [1]。 2
+差旅报销额度15万元由谁审批？ 1.72 ['["/api/embed",1,"real",null]', '["/api/chat",null,"real",2]'] 根据差旅制度，差旅报销额度为 15 万元时，需由总经理进行审批 [1]。 2
+差旅报销额度1.5万元由谁审批？ 2.08 ['["/api/embed",1,"real",null]', '["/api/chat",null,"real",2]'] 根据差旅制度，差旅报销额度 1.5 万元由主管审批 [1]。 2
+差旅报销额度１．５万元由谁审批？ 2.05 ['["/api/embed",1,"real",null]', '["/api/chat",null,"real",2]'] 根据差旅制度，差旅报销额度 1.5 万元由主管审批 [1]。 2
+差旅报销额度15000元由谁审批？ 2.05 ['["/api/embed",1,"real",null]', '["/api/chat",null,"real",2]'] 根据差旅制度，差旅报销额度在 1.5 万元（即 15,000 元）时由主管审批 [1]。 2
+cache 差旅报销需要哪些材料|2
+--- ttl ---
+login ok
+expired 401
+会话已过期，请重新登录。（追踪编号 f88b369d4822467fb6be79e8c8616e00）
+relogin empty
+--- pdf ---
+FAILED 1 PARSE 文档解析失败，请检查格式、文件完整性或是否需要 OCR。
+image.pdf 0|0| []
+FAILED 1 PARSE 文档解析失败，请检查格式、文件完整性或是否需要 OCR。
+title.pdf 0|0| []
+FAILED 1 PARSE 文档解析失败，请检查格式、文件完整性或是否需要 OCR。
+browser.pdf 0|0| []
+SUCCEEDED 1 COMPLETE None
+same.pdf 1|1|PhotoOnlyTitle ['["/api/embed",1,"real",null]']
+SUCCEEDED 1 COMPLETE None
+text.docx 1|1|Travel reimbursement policy proof ['["/api/embed",1,"real",null]']
+SUCCEEDED 1 COMPLETE None
+simple.txt 1|1|simple proof ['["/api/embed",1,"real",null]']
+FAILED 1 PARSE 文档解析失败，请检查格式、文件完整性或是否需要 OCR。
+wrong.pdf 0|0| []
+FAILED 1 PARSE 文档解析失败，请检查格式、文件完整性或是否需要 OCR。
+blank.txt 0|0| []
+FAILED 1 PARSE 文档解析失败，请检查格式、文件完整性或是否需要 OCR。
+long.txt 0|0| []
+--- again ---
+差旅报销需要哪些材料呢？ 1.99 ['["/api/embed",1,"real",null]', '["/api/chat",null,"real",2]'] 根据差旅制度，差旅报销需要提交电子发票和蓝色审批单 [1]。 2
+差旅报销需要哪些材料？ 0.07 ['["/api/embed",1,"real",null]'] 根据差旅制度，差旅报销需要提交电子发票和蓝色审批单 [1]。 2
+legacy untouched 2
+你好 0.02 [] 你好！我是企业智能客服，请问有什么可以帮您？ 0
+差旅报销需要哪些材料？ 1.91 ['["/api/embed",1,"real",null]', '["/api/chat",null,"real",4]'] 差旅报销需要提交电子发票和蓝色审批单 [1]。 2
+mq
+Stopping rabbit application on node rabbit@97bd53623b93 ...
+before t|2|d3dcd286-d305-4255-82c3-9384a49d3a16
+Starting node rabbit@97bd53623b93 ...
+SUCCEEDED 1 COMPLETE None
+after f|3|d3dcd286-d305-4255-82c3-9384a49d3a16
+{"routed":true}
+SUCCEEDED 1 COMPLETE None
+redelivery 1
+latest online 2 1
+FAILED 5 EMBED 文本向量化超时，请稍后重试。
+failed count 32|0|31|32
+admin 400 INVALID_KNOWLEDGE_INPUT 文档处理完成后才能发布
+admin 400 INVALID_KNOWLEDGE_INPUT 该任务不可重试，请刷新任务状态。
+SUCCEEDED 1 COMPLETE None
+after retry 33|0|32|33 old FAILED
+before 2
+published 3
+published 3
+报销审批人是谁？ 0.59 ['["/api/embed",1,"wait",null]', '["/api/chat",null,"wait",2]'] 临时片段结束 [1] 2
+cache 2|差旅报销需要哪些材料
+2|差旅报销需要哪些材料呢
+old source 差旅报销需要提交电子发票和蓝色审批单。
+2|PUBLISHED
+1|SUPERSEDED
+差旅报销需要哪些材料？ 2.45 ['["/api/embed",1,"real",null]', '["/api/chat",null,"real",2]'] 根据差旅制度，差旅报销需要提交电子发票和绿色审批单 [1]。 6
+--- exact ---
+差旅报销需要哪些材料？ 2.4 ['["/api/embed",1,"real",null]', '["/api/chat",null,"real",2]'] 根据差旅制度，差旅报销需要提交电子发票和绿色审批单 [1]。 6
+old fingerprint only: ignored, old hits = 0
+差旅报销需要哪些材料呢？ 2.38 ['["/api/embed",1,"real",null]', '["/api/chat",null,"real",2]'] 根据差旅制度，差旅报销需要提交电子发票和绿色审批单 [1]。 6
+old fingerprint only: ignored, old hits = 0
+--- ui2 ---
+wrong pw 用户名或密码错误（追踪编号 a13315dff6874fcd9a8b28811a536943）
+empty 当前已经在新会话中，无需重复开启。 1
+register/logout, empty reuse, switch user: clean
+reload 你好！我是企业智能客服，请问有什么可以帮您？
+relogin 2
+mobile order [ '新对话12/20', '你好12/20' ]
+sources [1] 差旅制度
+差旅报销材料
+差旅报销需要提交电子发票和绿色审批单。
+failure 回答生成返回的数据不完整，请重试。（追踪编号 8bb17cd577b6441a871687de44a433b1）
+draft 差旅报销需要哪些材料？ 5
+pending 差旅报销需要哪些材料？ true
+stopped 已停止接收回答。（追踪编号 c614259dded64f5daae39e6065c1dffa） true
+after stop 差旅报销需要哪些材料？
+回答已中止 重新编辑
+admin user 该账户没有知识库管理员权限，请使用管理员账户登录。
+mobile via chat logout, admin state reset OK
+admin login, logout, state reset OK
+--- file ---
+held upload cancelled, empty file input, new session active
+--- errors ---
+差旅报销需要哪些材料？ 0.02 ['["/api/embed",1,"emb504",null]'] EMBEDDING_TIMEOUT 0
+stored 3 EMBEDDING_TIMEOUT
+差旅报销需要哪些材料？ 0.15 ['["/api/embed",1,"chat504",null]', '["/api/chat",null,"chat504",4]'] GENERATION_TIMEOUT 0
+stored 3 GENERATION_TIMEOUT
+差旅报销需要哪些材料？ 0.08 ['["/api/embed",1,"blank",null]', '["/api/chat",null,"blank",4]'] GENERATION_INVALID_RESPONSE 0
+stored 3 GENERATION_INVALID_RESPONSE
+差旅报销需要哪些材料？ 0.07 ['["/api/embed",1,"length",null]', '["/api/chat",null,"length",4]'] GENERATION_INVALID_RESPONSE 0
+stored 3 GENERATION_INVALID_RESPONSE
+差旅报销需要哪些材料？ 0.07 ['["/api/embed",1,"short",null]', '["/api/chat",null,"short",4]'] GENERATION_INVALID_RESPONSE 0
+stored 3 GENERATION_INVALID_RESPONSE
+metrics 200 [{'tag': 'result', 'values': ['GENERATION_TIMEOUT', 'GENERATION_INVALID_RESPONSE', 'EMBEDDING_TIMEOUT', 'SUCCESS', 'CHAT_CANCELLED']}]
+metrics 403 None
+差旅报销需要哪些材料？ 0.08 ['["/api/embed",1,"real",null]'] 知识库中暂时没有找到足够可靠的相关资料。请换个问法，或联系人工客服。 0
+archived_at excluded
+差旅报销需要哪些材料？ 0.08 ['["/api/embed",1,"real",null]'] 知识库中暂时没有找到足够可靠的相关资料。请换个问法，或联系人工客服。 0
+tenant_id excluded
+no evidence cache rows 0
+--- last (5 attempts) ---
+["/api/embed",16,"last",null]
+["/api/embed",16,"last",null]
+["/api/embed",1,"last",null]
+["/api/embed",16,"last",null]
+["/api/embed",16,"last",null]
+["/api/embed",1,"last",null]
+["/api/embed",16,"last",null]
+["/api/embed",16,"last",null]
+["/api/embed",1,"last",null]
+["/api/embed",16,"last",null]
+["/api/embed",16,"last",null]
+["/api/embed",1,"last",null]
+["/api/embed",16,"last",null]
+["/api/embed",16,"last",null]
+["/api/embed",1,"last",null]
+--- bootstrap ---
+2026-12-20T00:50:38.261+08:00 ERROR 33609 --- [enterprise-support-chat] [           main] o.h.engine.jdbc.spi.SqlExceptionHelper   : ERROR: duplicate key value violates unique constraint "app_user_username_key"
