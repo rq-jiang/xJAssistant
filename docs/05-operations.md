@@ -1,0 +1,147 @@
+# 05 本地运行、演示与排障手册
+
+[项目导航](01-overview.md) · [接口与数据字典](04-reference.md) · [异常处理设计](03-design.md#O01)
+
+## 1. 选择运行方式
+
+以下以项目根目录为工作目录。默认采用本机 Java、Ollama 与 Vue，Docker 只管理 PostgreSQL 和 RabbitMQ。这样可以在 IDEA 查看两个 Java 应用日志，复用本机已下载的模型。所需环境包括 JDK 21、Maven、Node.js 与 npm、Docker Compose 和 Ollama。先用 mvn -v 核对 Maven 实际使用的 JDK。
+
+| 服务 | 默认地址 | 说明 |
+|---|---|---|
+| Vue | http://localhost:5173/ | 问答页，/knowledge 为管理页 |
+| API 网关 | http://localhost:8081 | 前端 /api 的代理目标 |
+| 聊天 API | http://localhost:8080 | Spring MVC、调度器与消费者，同一 JVM |
+| PostgreSQL | localhost:5432 | 数据库 support_chat，需支持 vector 扩展 |
+| RabbitMQ | localhost:5672 | 消息协议端口。管理界面 http://localhost:15672 |
+| Ollama | http://localhost:11434 | /api/tags 列出模型，/api/embed 与 /api/chat 处理推理 |
+
+### 启动顺序
+
+1. 启动 Docker Desktop，执行以下命令并等待两个依赖显示 healthy。
+
+```bash
+docker compose up -d postgres rabbitmq
+docker compose ps
+```
+
+2. 本机 Ollama 未启动时，在单独终端运行 `ollama serve`。执行 `ollama list`，仅对缺失模型执行相应下载。
+
+```bash
+ollama pull bge-m3
+ollama pull qwen3.5:4b
+```
+
+3. IDEA 分别导入根 pom.xml 和 gateway/pom.xml。后端运行 SupportChatApplication，工作目录选项目根目录。网关运行 ApiGatewayApplication。也可在两个终端分别执行以下两行，各自常驻。避免 IDEA 和命令行重复占用同一端口。
+
+```bash
+mvn spring-boot:run
+mvn -f gateway/pom.xml spring-boot:run
+```
+
+4. 后端启动时 Flyway 应迁移到 V9，Hibernate 随后校验结构。确认日志中数据库连接成功，向量模型可见后入库监听器启动。前端首次安装依赖或锁文件变化时执行 npm ci，再启动 Vite。
+
+```bash
+npm --prefix frontend ci
+npm --prefix frontend run dev
+```
+
+5. 首次需要管理员时，在后端启动环境配置 APP_ADMIN_USERNAME。新账户还需 APP_ADMIN_PASSWORD，至少 12 个字符。已有账号会被提升为 ADMIN 并设置到配置租户，不会重设登录密码。初始化后移除这两个启动参数并重新启动，重新登录获取带新角色的 JWT。
+
+**容器方式的差异**　[Compose 文件](../docker-compose.yml) 也能启动 chat-api、api-gateway 和独立的 ollama。容器内模型卷与本机分开，11434 不能被两套实例同时占用。容器聊天 API 只在内部暴露 8080，外部走网关 8081。容器 knowledge-files 卷与本机 ./data/knowledge-objects 不共享，切换时要核对既有原件。Vue 仍需单独启动。
+
+## 2. 配置核对
+
+以[后端配置](../src/main/resources/application.yml)和[网关配置](../gateway/src/main/resources/application.yml)为准。下表均为默认值或设置要求。
+
+| 配置项 | 默认值或作用 | 调整时关注 |
+|---|---|---|
+| PORT、GATEWAY_PORT、CHAT_API_URL | 8080、8081、http://localhost:8080 | 网关端口变化时同步修改 Vite 代理 |
+| DATABASE_URL、DATABASE_USERNAME、DATABASE_PASSWORD | PostgreSQL 连接参数 | 本机连接 localhost，容器使用服务名。数据库用户需要相应迁移权限 |
+| JWT_SECRET、JWT_ISSUER、JWT_TTL | 两端共享签名密钥和签发方，令牌默认 2 小时 | 密钥采用至少 32 字节的 Base64 编码值，开发默认值不适合部署。密钥不要提交到仓库 |
+| APP_TENANT_ID | 默认固定单租户 UUID | V6 会按配置归并存量数据。后续修改配置不会重新运行 V6 |
+| RABBITMQ_HOST、RABBITMQ_PORT、RABBITMQ_USERNAME、RABBITMQ_PASSWORD | 默认 localhost 和 5672，凭据与容器一致 | 15672 仅用于管理页面 |
+| KNOWLEDGE_MAX_FILE_SIZE | 20971520 字节 | 还受 Servlet 单文件 20 MB、请求 21 MB 限制 |
+| KNOWLEDGE_CHUNK_MAX_CHARACTERS、KNOWLEDGE_CHUNK_OVERLAP_CHARACTERS | 1200、120 | 最大长度至少 200，重叠范围为 0 到最大长度减一。已有切片不会自动重算 |
+| KNOWLEDGE_INGESTION_MAX_ATTEMPTS | 5 | 影响监听器、任务失败判定和过期恢复。Outbox 重发独立 |
+| OLLAMA_BASE_URL | http://localhost:11434 | 当前聊天和向量化共用地址 |
+| KNOWLEDGE_EMBEDDING_MODEL、KNOWLEDGE_EMBEDDING_DIMENSIONS、KNOWLEDGE_EMBEDDING_BATCH_SIZE | bge-m3、1024、16 | 更换模型要重新生成对应向量。改变维度还要处理 V8 缓存列及索引 |
+| RAG_ENABLED、RAG_CACHE_ENABLED | 均为 true | 前者关闭切到占位回答，后者关闭跳过缓存读写与清理 |
+| RAG_CACHE_SIMILARITY_THRESHOLD、RAG_CACHE_TTL、RAG_CACHE_CLEANUP_INTERVAL | 0.96、168h、3600000 毫秒 | 门槛调整需要对比误命中样例，清理周期不决定查询有效性 |
+| RAG_RETRIEVAL_TOP_K、RAG_RETRIEVAL_MIN_SCORE | 6、0.35 | Top K 被限制到 1～20，实际候选可能更少 |
+| RAG_GENERATION_MODEL、RAG_GENERATION_TEMPERATURE、RAG_GENERATION_THINK | qwen3.5:4b、0.2、false | 换模型前确认本机可用。当前没有自动主备切换 |
+| RAG_GENERATION_MAX_TOKENS、RAG_GENERATION_TIMEOUT | 512、180s | 输出上限限制在 64～2048。模型读取超时、SSE 生命周期和前端超时是不同限制 |
+
+## 3. 演示脚本与观察点
+
+以下是供演示使用的操作说明，未在本次文档整理中实际执行。建议用隔离的演示库和虚构资料，避免混入其他文档或现有缓存。
+
+1. 新建 Markdown 文件，第一行写 `# 差旅报销`，正文写“员工应在返程后 10 个工作日内提交行程单和发票”。以管理员进入 /knowledge，新建库并上传，记录任务 ID。
+2. 刷新文档列表。看到 READY 时先不发布。在空白演示环境新开会话咨询期限，此时该文件不应贡献引用。随后发布并查看已发布版本序号。
+3. 新开会话直接问“差旅报销需要在返程后几天提交？”。观察等待提示、增量文字、最后的引用和历史记录。若模型未提到 10 个工作日，检查摘录、召回分数和原文，不要仅凭出现引用判为正确。
+4. 再开一个会话直接重复同一问题，观察缓存 hit_count。先问候再提问会形成历史，无法展示首问命中。
+5. 用[版本接口](04-reference.md)对同一文档追加 V2，将期限改为 15 个工作日。确认 documentId 保持一致。发布前后分别记录发布指针和修订号，再用新会话提问，核对新旧答案及引用。
+6. 选一条已失败的提问，检查“重新编辑”是否回填草稿。若演示失败任务，先核对失败原因，模型恢复后再点击“重新入库”，观察新旧 jobId。不要把重新提交当成原任务继续上次批次。
+
+### 只读排查 SQL
+
+以下查询需在本地 support_chat 数据库中执行。多租户环境需由授权维护人员限定查询范围。
+
+```sql
+SELECT version, description, success
+FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 9;
+
+SELECT j.id, j.status, j.stage, j.attempt_count, j.lease_until,
+       v.version_number, v.status AS version_status,
+       d.published_version_id = v.id AS is_published
+FROM knowledge_ingestion_job j
+JOIN knowledge_document_version v ON v.id = j.document_version_id
+JOIN knowledge_document d ON d.id = v.document_id
+ORDER BY j.created_at DESC LIMIT 10;
+
+SELECT job_id, attempt_count, next_attempt_at, lease_until
+FROM knowledge_outbox_event WHERE published_at IS NULL
+ORDER BY created_at LIMIT 10;
+
+SELECT r.tenant_id, r.revision, count(c.id) AS current_unexpired_rows,
+       coalesce(sum(c.hit_count),0) AS hits
+FROM tenant_knowledge_revision r
+LEFT JOIN rag_answer_cache c ON c.tenant_id=r.tenant_id
+ AND c.knowledge_revision=r.revision AND c.expires_at>now()
+GROUP BY r.tenant_id, r.revision;
+```
+
+最后一条只按修订号与有效期统计，未过滤模型指纹。累计命中次数没有请求总数，无法直接得出命中率。
+
+## 4. 故障定位
+
+先确认失败范围。浏览器普通请求默认等待 20 秒，上传 120 秒，聊天流总等待 430 秒。后端 SSE 超时 420 秒，心跳每 10 秒。模型客户端连接超时 5 秒，向量读取超时 3 分钟。超时可能由任意一层触发。
+
+| 现象或错误码 | 优先检查 | 处理建议 |
+|---|---|---|
+| 登录页面请求失败 | 5173 → 8081 → 8080 的代理，两个 /actuator/health，网络面板响应体 | 先确认服务与端口，健康检查成功也不能证明模型能完成推理 |
+| AUTHENTICATION_FAILED、UNAUTHORIZED、FORBIDDEN | 登录凭据、令牌到期、两端签名配置、角色 | 401 认证失败或需重登，403 核对授权，修改角色后重新登录 |
+| SESSION_NOT_FOUND、INVALID_REQUEST | 当前用户、会话 UUID、content 长度和 JSON | 避免将字符串 undefined 传作 UUID。会话不可见与不存在统一处理 |
+| INVALID_KNOWLEDGE_INPUT、FILE_TOO_LARGE | 名称、文件格式、两个大小限制、文档与版本对应关系 | 发布用 latestVersionId，追加版本用 documentId，重试用 latestJobId |
+| 任务长时间 QUEUED | 未投递事件、代理连接、knowledge.ingestion 队列的消费者、Ollama 模型列表 | 按 jobId 对照日志，确认消费者启动。未确认事件由 Outbox 重投 |
+| 任务长时间 PROCESSING | stage、租期、模型批量请求、调度器 | 看是否持续续租。默认每分钟处理过期任务，未过期时不要并发重建 |
+| READY 但查不到 | 发布指针、模型键、租户、切片数、召回阈值 | 确认是否已发布。正常无候选会返回提示且没有引用 |
+| CHAT_BUSY、CHAT_TIMEOUT | 线程池 2 个工作线程和 8 个排队位置、推理响应时间 | 避免连续提交。超时后先查会话，排队阶段可能尚未保存消息 |
+| EMBEDDING_*、GENERATION_* | 模型服务地址、模型名、响应完整性 | TIMEOUT 对应超时，NOT_FOUND 检查模型或接口，REJECTED 检查参数，INVALID_RESPONSE 检查返回格式与结束标记，UNAVAILABLE 检查连接与服务状态 |
+| DATABASE_ERROR、DATA_CONFLICT | 数据库连接池、迁移、唯一约束 | 恢复后先核对写入结果。缓存失败可以绕过，主库整体不可用仍会影响会话与检索 |
+| 前端只收到部分文字 | SSE 是否收到 done、error，用户是否取消，网关是否断开 | 按 traceId 查日志，重新读取会话确认服务器最终状态。客户端中断并不必然有错误帧 |
+
+### 追踪与指标
+
+入口请求使用 X-Trace-Id，常规错误响应体包含 code、message、retryable、traceId、timestamp。retryable 只表示可考虑重试，写操作结果未知时应先查询。异步入库另外使用 jobId 与 eventId。主交换机 knowledge.events 使用路由键 knowledge.ingestion.requested。死信交换机为 knowledge.events.dlx，死信队列为 knowledge.ingestion.dead。
+
+管理员携带 JWT 直接访问后端 8080 的 /actuator/metrics，按以下名称查询。网关默认未代理该指标路径。指标可能在首次记录后才出现。
+
+| 指标 | 如何理解 |
+|---|---|
+| chat.answer | 按 result 区分成功与失败的问答计时，计时从会话校验之后开始，不含完整网关与排队时间 |
+| rag.cache.errors | 缓存操作异常次数，一次请求可能产生多次异常 |
+| knowledge.ingestion.attempt.errors | 按 code 统计处理尝试中的异常，同一任务可贡献多次 |
+
+### 停止本地开发环境
+
+在启动它们的终端或 IDEA 中停止 Vue、网关和后端，再执行 `docker compose stop rabbitmq postgres`。本机 Ollama 由其实际启动方式管理。保留数据库卷及原件目录，重启时使用原来的工作目录。

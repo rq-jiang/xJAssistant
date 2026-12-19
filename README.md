@@ -1,6 +1,18 @@
-# 企业智能客服基础服务
+# xJAssistant 企业智能客服
 
-当前后端基础链路：
+管理员上传并发布企业资料，用户通过对话查询已生效的内容、查看回答来源并回顾历史会话。
+
+## 项目文档
+
+| 文档 | 主要内容 |
+|---|---|
+| [项目介绍](docs/01-overview.md) | 产品边界、架构图、代码目录和需求索引 |
+| [需求规格说明书](docs/02-requirements.md) | 18 项功能的业务背景、规则和验收场景 |
+| [概要设计与选型理由](docs/03-design.md) | 逐项实现、设计取舍、流程图和源码入口 |
+| [接口与数据字典](docs/04-reference.md) | API、流式事件、表结构、状态变化和迁移 |
+| [运行与排障手册](docs/05-operations.md) | 本地配置、演示步骤、诊断 SQL 和故障定位 |
+
+## 基础链路
 
 ```text
 Vue 3 → Spring Cloud Gateway（JWT 校验）→ Spring Boot Chat API（JWT 校验与用户隔离）→ PostgreSQL
@@ -9,14 +21,15 @@ Vue 3 → Spring Cloud Gateway（JWT 校验）→ Spring Boot Chat API（JWT 校
 
 ## 本地启动
 
-需要 Java 21、Maven、Node.js/npm 和 Docker。
+需要 Java 21、Maven、Node.js/npm、Docker 和 Ollama。
 
-1. 启动 PostgreSQL：`docker compose up -d postgres`
-2. 启动聊天 API：在项目根目录执行 `mvn spring-boot:run`（端口 8080）
-3. 启动 API 网关：执行 `mvn -f gateway/pom.xml spring-boot:run`（端口 8081）
-4. 启动 Vue：在 `frontend` 目录执行 `npm run dev`，打开 `http://localhost:5173`
+1. 在根目录执行 `docker compose up -d postgres rabbitmq`，等待两个依赖就绪。
+2. 启动本机 Ollama，执行 `ollama list`。缺少模型时分别执行 `ollama pull bge-m3` 和 `ollama pull qwen3.5:4b`。
+3. 在项目根目录执行 `mvn spring-boot:run` 启动聊天 API（端口 8080）。
+4. 在另一终端执行 `mvn -f gateway/pom.xml spring-boot:run` 启动网关（端口 8081）。
+5. 在 `frontend` 目录首次执行 `npm ci` 安装依赖，执行 `npm run dev`，打开 [问答页面](http://localhost:5173)。
 
-也可以用 `docker compose up --build` 启动 PostgreSQL、聊天 API 和网关；Vue 开发服务器仍单独启动。
+也可以用 `docker compose up --build` 启动数据库、RabbitMQ、容器版 Ollama、聊天 API 和网关。容器版 Ollama 使用独立模型卷，需在容器内准备两个模型，并避免与本机实例争用 11434 端口。Vue 仍单独启动。
 
 ## JWT 认证
 

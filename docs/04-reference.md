@@ -1,0 +1,105 @@
+# 04 接口与数据字典
+
+[项目导航](01-overview.md) · [需求规格](02-requirements.md) · [概要设计](03-design.md)
+
+## 接口约定
+
+开发环境浏览器访问 http://localhost:5173，由 Vite 将 /api 代理到 http://localhost:8081。下表路径统一省略 /api，路径参数均为 UUID。除注册和登录外携带 Authorization 请求头，值为 Bearer 加空格和 accessToken。普通请求体使用 JSON，上传使用 multipart/form-data，字段名 file。时间以 Instant 表达，客户端按本地时区展示。
+
+### 身份与会话
+
+依据 [AuthController](../src/main/java/com/acme/support/auth/AuthController.java) 和 [ChatController](../src/main/java/com/acme/support/api/ChatController.java)。
+
+| 需求 | 方法与路径 | 输入及成功响应 |
+|---|---|---|
+| A01 | POST /auth/register | username、password，201 AuthResponse |
+| A01 | POST /auth/login | 同上，200 AuthResponse |
+| C02 | GET /sessions | 200 SessionView 数组，含消息，按最近更新降序 |
+| C01 | POST /sessions | 无必填参数，201 空白 SessionView |
+| C02 | GET /sessions/{id} | 200 单个 SessionView |
+| C02 | DELETE /sessions/{id} | 204，无响应体。仅 API，删除关联历史 |
+| C03 | POST /sessions/{id}/messages | content，200 完整 SessionView，适合同步调用 |
+| C04 | POST /sessions/{id}/messages/stream | content，200 text/event-stream，Vue 默认使用 |
+
+- **AuthResponse** 包含 accessToken、tokenType、expiresIn（秒）、userId、username、role。当前没有刷新令牌接口。
+- **SessionView** 包含 id、title、createdAt、updatedAt、messages。消息含 id、role（user 或 assistant）、content、createdAt、citations、failureCode。失败码属于对应用户提问，空值不证明后台任务仍在运行或已成功。
+- **AnswerCitation** 包含 documentId、documentTitle、sectionPath、chunkIndex、excerpt、score。chunkIndex 从 0 开始，score 是召回余弦相似度。未保存文档版本 UUID 或页码，不能只靠 documentId 和序号重新定位历史版本。
+
+### 管理员接口
+
+依据 [KnowledgeAdminController](../src/main/java/com/acme/support/knowledge/api/KnowledgeAdminController.java)。本表在 /api 后还需加 /admin。为便于阅读，B 代表 /knowledge-bases/{baseId}，D 代表 B/documents/{documentId}。
+
+| 需求 | 方法与路径 | 输入及成功响应 |
+|---|---|---|
+| K01 | GET /knowledge-bases | 200 KnowledgeBaseView 数组 |
+| K01 | POST /knowledge-bases | name、可选 description，201 KnowledgeBaseView |
+| K01 | GET B/documents | 200 DocumentView 数组 |
+| K02 | POST B/documents | file，202 IngestionJobView，创建文档 |
+| K02 | POST D/versions | file，202 IngestionJobView，追加版本，仅 API |
+| K07 | POST D/versions/{versionId}/publish | 无请求体，204，无需解析 JSON |
+| K06 | GET /knowledge-ingestion-jobs/{jobId} | 200 IngestionJobView |
+| K06 | POST /knowledge-ingestion-jobs/{jobId}/retry | 无请求体，202 新 IngestionJobView |
+
+**返回字段与 ID 对照**
+
+| 对象 | 字段 | 使用方式 |
+|---|---|---|
+| KnowledgeBaseView | id、name、description、createdAt、updatedAt | id 对应 baseId |
+| DocumentView | id、title、updatedAt | id 对应 documentId |
+| DocumentView | latestVersionId、latestVersion、versionStatus | 发布最新版本用 latestVersionId。latestVersion 为整数展示序号 |
+| DocumentView | publishedVersionId、publishedVersion | 当前发布 UUID 和序号，首次发布前可为空 |
+| DocumentView | latestJobId、jobStatus、stage、attemptCount、lastError | 重试用 latestJobId。前端刷新列表即可获取最新状态 |
+| IngestionJobView | id、documentVersionId、status、stage、attemptCount、lastError、createdAt、startedAt、finishedAt | id 对应 jobId。documentVersionId 对应 versionId。受理响应不直接返回 documentId |
+
+## 流式交互示例
+
+下例使用虚构数据。请求体为 `{"content":"你好"}`，接受类型为 text/event-stream。每帧以空行结束。浏览器可能在一次读取中收到多个事件，也可能只收到半个事件。
+
+```text
+event: delta
+data: {"content":"你好！我是企业智能客服，请问有什么可以帮您？"}
+
+event: done
+data: {"id":"00000000-0000-4000-8000-000000000001","title":"你好","createdAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-01T00:00:02Z","messages":[{"id":"00000000-0000-4000-8000-000000000002","role":"user","content":"你好","createdAt":"2026-01-01T00:00:01Z","citations":[],"failureCode":null},{"id":"00000000-0000-4000-8000-000000000003","role":"assistant","content":"你好！我是企业智能客服，请问有什么可以帮您？","createdAt":"2026-01-01T00:00:02Z","citations":[],"failureCode":null}]}
+
+```
+
+另一次请求若在生成中途发生超时，可能收到以下终止帧。
+
+```text
+event: error
+data: {"code":"GENERATION_TIMEOUT","message":"回答生成超时，请稍后重试。","retryable":true,"traceId":"0123456789abcdef0123456789abcdef","timestamp":"2026-01-01T00:00:30Z"}
+
+```
+
+忽略以冒号开头的心跳注释。将 `delta` 追加到临时消息，收到 `done` 后用完整会话替换临时状态。收到 `error`，或连接结束却没有收到 `done` 时，按失败或结果未知处理，先重新读取会话。已经发送响应头的流无法依靠 HTTP 状态码识别后续失败。
+
+## 关系数据
+
+以 [Flyway 迁移目录](../src/main/resources/db/migration) 中的约束为准。表格列出定位关系和排障时最常用的字段。共 12 张业务表，不含 Flyway 历史表。
+
+| 表 | 主键与关键关联 | 作用及约束 |
+|---|---|---|
+| app_user | id，tenant_id | username 全局唯一，password_hash、enabled、role 控制登录和角色 |
+| chat_session | id，owner_user_id → app_user | tenant_id、title、updated_at，按用户和时间索引 |
+| chat_message | id，session_id → chat_session | role 为 USER 或 ASSISTANT，content、created_at、citations_json 文本、failure_code |
+| knowledge_base | id，created_by → app_user | tenant_id 与 name 联合唯一 |
+| knowledge_document | id，knowledge_base_id → knowledge_base | published_version_id 指向当前版本，archived_at 用于排除归档内容 |
+| knowledge_document_version | id，document_id → knowledge_document | 文档内 version_number 唯一。object_key 唯一，保存原名、摘要、大小、解析器信息、状态和错误 |
+| knowledge_ingestion_job | id，document_version_id → 版本 | status、stage、attempt_count、lease_until、last_error、开始结束时间。同一版本可有多次独立任务 |
+| knowledge_outbox_event | event_id，job_id → 任务 | job_id 与 event_type 联合唯一。published_at、next_attempt_at、lease_until 管理投递 |
+| knowledge_chunk | id，document_version_id → 版本 | 版本内 chunk_index 唯一。含租户、库、章节路径和正文，预留 token_count 和 metadata |
+| knowledge_chunk_embedding | chunk_id 与 model_key 联合主键 | embedding 为未限定维度的 vector，删除切片时级联清除。当前代码按模型键限定检索 |
+| tenant_knowledge_revision | tenant_id | revision 为正整数，updated_at 记录修订时间 |
+| rag_answer_cache | id，按 tenant_id 与 revision 逻辑关联 | 租户、knowledge_revision、generation_fingerprint、normalized_question 联合唯一。问题向量固定 1024 维，另存答案、JSONB 引用、命中次数和过期时间 |
+
+### 状态与迁移
+
+| 对象 | 正常过程 | 异常或特殊情况 |
+|---|---|---|
+| 文档版本 | QUEUED → PROCESSING → READY → PUBLISHED → SUPERSEDED | 失败进入 FAILED，手动重试回到 QUEUED。UPLOADED 是表允许的值，常规上传直接排队 |
+| 入库任务 | QUEUED → PROCESSING → SUCCEEDED | 临时异常回到 QUEUED，永久失败为 FAILED。手动重试另建任务。表允许 CANCELLED，暂无对应管理入口 |
+| 处理阶段 | PARSE → CHUNK → EMBED → COMPLETE | 表还允许 UPLOAD、INDEX，当前主流程没有独立索引构建阶段 |
+| 发件箱 | published_at 为空且到期 → 领取租约 → 确认写时间 | 失败记 last_error 与下次投递时间。消息投递次数与业务执行次数独立 |
+
+V1 创建用户与聊天表，V2 引入 vector 和知识表，V3 增加角色，V4 增加发件箱，V5 增加任务租约。V6 将已有数据归入配置的单一租户并增加发布索引。V7 保存引用，V8 增加租户修订号、问答缓存及其 HNSW 索引，V9 给用户消息增加可空失败码。已有部署应追加迁移，避免修改已执行脚本。
