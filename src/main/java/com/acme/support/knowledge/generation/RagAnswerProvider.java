@@ -9,15 +9,23 @@ import com.acme.support.knowledge.retrieval.KnowledgeRetriever;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
+import java.text.Normalizer;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 @Component
 @ConditionalOnProperty(name="app.rag.enabled", havingValue="true")
 public class RagAnswerProvider implements AnswerProvider {
     private static final String NO_EVIDENCE="知识库中暂时没有找到足够可靠的相关资料。请换个问法，或联系人工客服。";
     private static final String PROMPT_VERSION="rag-answer-v1";
+    private static final String CACHE_POLICY_VERSION = "numeric-bypass-v1";
+    // Check before punctuation is stripped. Numeric questions must bypass semantic hits too.
+    private static final Pattern NUMERIC_OR_MONEY = Pattern.compile(
+            "[\\p{N}\\p{Sc}零一二三四五六七八九十百千万亿两壹贰叁肆伍陆柒捌玖拾佰仟萬億兩貳參陸]"
+            + "|金额|额度|限额|多少钱|多少元|人民币|美元|欧元|日元|港币|英镑|块钱|元钱"
+            + "|(?i:USD|CNY|RMB|EUR|GBP|HKD|JPY)");
     private static final String SYSTEM_PROMPT="""
             你是企业智能客服。请用清晰、自然的中文回答用户问题。
             只能依据提供的知识库资料作答，不得补充资料中没有的政策、承诺、价格或事实。
@@ -59,9 +67,12 @@ public class RagAnswerProvider implements AnswerProvider {
     @Override
     public AnswerResult stream(String question, List<ChatMessage> conversation, UUID tenantId, Consumer<String> onToken) {
         List<ChatMessage> history=conversation.size()>0 ? conversation.subList(0, conversation.size()-1) : List.of();
-        boolean cacheable=history.isEmpty() && answerCache.isEnabled();
+        boolean cacheable = history.isEmpty() && answerCache.isEnabled()
+                && !NUMERIC_OR_MONEY.matcher(Normalizer.normalize(question, Normalizer.Form.NFKC)).find();
         long revision=cacheable ? cache(() -> knowledgeRevisions.current(tenantId), -1L) : -1;
-        String fingerprint=chatModel.cacheFingerprint(PROMPT_VERSION+SYSTEM_PROMPT+retriever.embeddingModelKey());
+        String fingerprint = revision > 0
+                ? chatModel.cacheFingerprint(CACHE_POLICY_VERSION + "|" + PROMPT_VERSION + SYSTEM_PROMPT + retriever.embeddingModelKey())
+                : null;
         if (revision>0) {
             var exact=cache(() -> answerCache.findExact(tenantId, question, fingerprint), java.util.Optional.<RagAnswerCache.CachedAnswer>empty());
             if (exact.isPresent()) {
