@@ -5,6 +5,7 @@ import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.parser.AutoDetectParser;
 import org.apache.tika.parser.ParseContext;
+import org.apache.tika.sax.BodyContentHandler;
 import org.springframework.stereotype.Component;
 import org.xml.sax.Attributes;
 import org.xml.sax.SAXException;
@@ -25,7 +26,8 @@ public class TikaDocumentParser {
         metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, filename);
         StructuredTextHandler handler = new StructuredTextHandler(MAX_EXTRACTED_CHARACTERS);
         try {
-            new AutoDetectParser().parse(input, handler, metadata, new ParseContext());
+            // Keep XHTML body structure but exclude head metadata such as PDF Info.Title.
+            new AutoDetectParser().parse(input, new BodyContentHandler(handler), metadata, new ParseContext());
         } catch (SAXException | TikaException | IOException ex) {
             throw new DocumentParseException("文档解析失败：" + safeMessage(ex), ex);
         }
