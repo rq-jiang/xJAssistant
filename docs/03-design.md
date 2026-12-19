@@ -1,5 +1,7 @@
 # 03 概要设计与选型理由
 
+**v1.0 存量基线**　对应 [v1.0 需求](02-requirements.md)。后续版本按[路线图](roadmap.md)单独编写设计，本文中的改进建议不自动进入实施范围。
+
 [项目导航](01-overview.md) · [需求规格](02-requirements.md) · [接口与数据](04-reference.md)
 
 ## 阅读路线
