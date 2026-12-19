@@ -2,6 +2,10 @@
 
 [项目导航](01-overview.md) · [需求规格](02-requirements.md) · [概要设计](03-design.md)
 
+## v1.0-CR-01～03 兼容说明
+
+路径、请求体、事件字段、状态码和表结构不变。退出只清理前端状态，服务端已签发的 JWT 沿用原到期时间。含数字或金额标记的提问不访问共享答案缓存，普通问题的生成指纹包含策略版本。纯图 PDF 上传仍可返回 202，解析后从任务的 FAILED、PARSE 和 lastError 判断结果。
+
 ## 接口约定
 
 开发环境浏览器访问 http://localhost:5173，由 Vite 将 /api 代理到 http://localhost:8081。下表路径统一省略 /api，路径参数均为 UUID。除注册和登录外携带 Authorization 请求头，值为 Bearer 加空格和 accessToken。普通请求体使用 JSON，上传使用 multipart/form-data，字段名 file。时间以 Instant 表达，客户端按本地时区展示。
