@@ -1,0 +1,139 @@
+xJAssistant v1.0 / 2026-12-20 / 9cbf703 / 本地隔离环境
+以下为临时测试客户端的输出摘录。省略凭据、完整对象和大部分 ID。
+问答行依次为提问、完成耗时（秒）、该时间段观察到的模型请求和回答。
+模型调用数组依次为端点、输入条数、代理模式、对话消息数。real 表示透传到本机模型。
+race 中 V2 首问与 PDF 测试并行，两个 embed 无法按该行单独归因。
+outbox 行依次记录是否未确认、尝试次数、事件 ID。批次行依次为片数、最小序号、最大序号和去重后序号数。
+stored 行依次记录恢复后消息总数、最后一条提问失败码。logout 中仅检测输入框是否非空或等于测试草稿。
+--- qa ---
+auth 401 AUTHENTICATION_FAILED 该用户名已被使用
+auth 401 AUTHENTICATION_FAILED 用户名或密码错误
+auth 401 AUTHENTICATION_FAILED 用户名或密码错误
+admin 403 FORBIDDEN 没有权限执行此操作。
+sessions 401 UNAUTHORIZED 登录已过期，请重新登录。
+sessions 404 SESSION_NOT_FOUND 找不到此会话，请重新选择。
+sessions 404 SESSION_NOT_FOUND 找不到此会话，请重新选择。
+sessions 400 INVALID_REQUEST 消息不能为空，且不能超过 4000 个字符。
+sessions 400 INVALID_REQUEST 消息不能为空，且不能超过 4000 个字符。
+你好！ 0.05 [] 回答 '你好！我是企业智能客服，请问有什么可以帮您？'
+sessions 404 SESSION_NOT_FOUND 找不到此会话，请重新选择。
+admin 400 INVALID_KNOWLEDGE_INPUT 该知识库名称已存在
+admin 400 INVALID_KNOWLEDGE_INPUT 请选择一个非空文件
+admin 400 INVALID_KNOWLEDGE_INPUT 仅支持 PDF、DOCX、TXT 和 Markdown 文件
+差旅报销材料|1024
+截止时间|1024
+差旅报销需要哪些材料？ 0.12 ['["/api/embed",1,"real",null]'] 回答 '知识库中暂时没有找到足够可靠的相关资料。请换个问法，或联系人工客服。'
+差旅报销需要哪些材料？ 5.64 ['["/api/embed",1,"real",null]', '["/api/chat",null,"real",2]'] 回答 '根据差旅制度，差旅报销需要提交电子发票和蓝色审批单 [1]。'
+restored True
+差旅报销需要哪些材料？ 0.03 [] 回答 '根据差旅制度，差旅报销需要提交电子发票和蓝色审批单 [1]。'
+hits 1
+你好，报销流程是什么？ 4.11 ['["/api/embed",1,"real",null]', '["/api/chat",null,"real",4]'] 回答 '您好！根据差旅制度，出差结束后十天内需提交报销 [1]。报销时需要提交电子发票和蓝色审批单 [2]。'
+--- mq ---
+outbox before t|2|ffc999ba-e578-420f-8e71-b3fc41946c0a
+SUCCEEDED 1 COMPLETE None
+after f|3|ffc999ba-e578-420f-8e71-b3fc41946c0a
+{"routed":true}
+SUCCEEDED 1 COMPLETE None
+redelivery 1
+text.docx
+SUCCEEDED 1 COMPLETE None
+text.pdf
+SUCCEEDED 1 COMPLETE None
+scan.pdf
+SUCCEEDED 1 COMPLETE None
+wrong.pdf
+FAILED 1 PARSE 文档解析失败，请检查格式、文件完整性或是否需要 OCR。
+0
+--- batch ---
+SUCCEEDED 1 COMPLETE None
+32|0|31|32
+FAILED 5 EMBED 文本向量化超时，请稍后重试。
+32|0|31|32
+admin 400 INVALID_KNOWLEDGE_INPUT 文档处理完成后才能发布
+admin 400 INVALID_KNOWLEDGE_INPUT 该任务不可重试，请刷新任务状态。
+SUCCEEDED 1 COMPLETE None
+33|0|32|33
+old FAILED
+--- extra ---
+FAILED 5 EMBED 文本向量化超时，请稍后重试。
+35 failed 32|0|31|32
+SUCCEEDED 1 COMPLETE None
+35 recovery 35|0|34|35
+长文.txt
+FAILED 1 PARSE 文档解析失败，请检查格式、文件完整性或是否需要 OCR。
+空白.txt
+FAILED 1 PARSE 文档解析失败，请检查格式、文件完整性或是否需要 OCR。
+oversize 413 {"code":"FILE_TOO_LARGE","message":"文件超过上传大小限制。","retryable":false,"traceId":"3f43e44d2acb47a0bc6a9a28f7a19ad9","timestamp":"2026-12-19T16:37:45.008489Z"}
+unpublished 11
+published document count 1
+--- pdf ---
+FAILED 1 PARSE 文档解析失败，请检查格式、文件完整性或是否需要 OCR。
+image.pdf
+SUCCEEDED 1 COMPLETE None
+title.pdf PhotoOnlyTitle
+--- race ---
+before 2
+published 3
+published 3
+cache 2|差旅报销需要哪些材料
+2|PUBLISHED
+1|SUPERSEDED
+差旅报销需要哪些材料？ 2.26 ['["/api/embed",1,"real",null]', '["/api/embed",1,"real",null]', '["/api/chat",null,"real",2]'] 回答 '根据差旅制度，差旅报销需要提交电子发票和绿色审批单 [1]。'
+差旅报销需要哪些材料 0.02 [] 回答 '根据差旅制度，差旅报销需要提交电子发票和绿色审批单 [1]。'
+差旅报销额度1.5万元由谁审批？ 2.42 ['["/api/embed",1,"real",null]', '["/api/chat",null,"real",2]'] 回答 '根据差旅制度，差旅报销额度为 1.5 万元时，由主管进行审批 [1]。'
+差旅报销额度15万元由谁审批？ 0.03 [] 回答 '根据差旅制度，差旅报销额度为 1.5 万元时，由主管进行审批 [1]。'
+差旅报销额度15万元由谁审批|1
+差旅报销需要哪些材料|1
+--- errors ---
+SSE 1 error
+stored 3 EMBEDDING_TIMEOUT
+SSE 1 error
+stored 3 GENERATION_TIMEOUT
+SSE 1 error
+stored 3 GENERATION_INVALID_RESPONSE
+SSE 3 error
+stored 3 GENERATION_INVALID_RESPONSE
+SSE 2 error
+stored 3 GENERATION_INVALID_RESPONSE
+SSE 2 done
+SSE 15 done
+cache rows 差旅报销额度15万元由谁审批|1
+差旅报销需要哪些材料|1
+SSE 2 done
+差旅报销需要哪些材料呢？ 0.09 ['["/api/embed",1,"real",null]'] 回答 '根据差旅制度，差旅报销需要提交电子发票和绿色审批单 [1]。'
+cache rows 差旅报销额度15万元由谁审批|1
+差旅报销需要哪些材料|2
+--- ui2 ---
+wrong pw 用户名或密码错误（追踪编号 47ec51c2a0f44b458981dbb886e55e03）
+empty 当前已经在新会话中，无需重复开启。 1
+logout 创建服务账户 password field nonempty true
+reload 你好！我是企业智能客服，请问有什么可以帮您？
+logout 欢迎回来 password field nonempty false
+relogin 2
+mobile order [ '新对话12/20', '你好12/20' ]
+sources [1] 差旅制度
+failure 回答生成返回的数据不完整，请重试。（追踪编号 7dfe1104b1c64c0bb5d39eaaf493b3b7）
+draft 差旅报销需要哪些材料？ 5
+pending 差旅报销需要哪些材料？ true
+stopped 已停止接收回答。（追踪编号 c2ec4ebe5f084040bf2e8bb93cbc0067） true
+after stop 差旅报销需要哪些材料？
+回答已中止 重新编辑
+admin user 该账户没有知识库管理员权限，请使用管理员账户登录。
+--- logout ---
+user has draft false
+logout form 欢迎回来 pw nonempty true
+user has draft true
+logout form 欢迎回来 pw nonempty true
+--- ttl2 ---
+expired 401
+会话已过期，请重新登录。（追踪编号 30833326180d44b48a2fce5629a167d8）
+--- lost ---
+recovery GET 200
+流式响应意外中断，请稍后重试。 你好！我是企业智能客服，请问有什么可以帮您？
+--- isolate ---
+sessions 404 SESSION_NOT_FOUND 找不到此会话，请重新选择。
+sessions 404 SESSION_NOT_FOUND 找不到此会话，请重新选择。
+history order 20
+archive check
+tenant check
+isolation checks ok
