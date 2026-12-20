@@ -176,6 +176,15 @@ async function run(env, caseId) {
       }
     }
     assert.equal(traffic.posts,1)
+    const events = () => env.sql("select code||':'||level from diagnostic_event where trace_id='"+trace+"' order by occurred_at")
+    if (report.code) {
+      const expected=report.code+':'+(fault==='pause'?'INFO':'ERROR')
+      await until(() => events()!=='')
+      assert.equal(events(),expected)
+      report.event=expected
+    } else {
+      assert.equal(events(),'')
+    }
     const inference = { embed:calls.embed-start.embed, chat:calls.chat-start.chat }
     assert.equal(inference.embed,expiry ? 0 : 1)
     assert.equal(inference.chat,expiry || fault === '/api/embed:504' ? 0 : 1)
