@@ -44,7 +44,7 @@ mvn spring-boot:run
 mvn -f gateway/pom.xml spring-boot:run
 ```
 
-4. 后端启动时 Flyway 应迁移到 V9，Hibernate 随后校验结构。确认日志中数据库连接成功，向量模型可见后入库监听器启动。前端首次安装依赖或锁文件变化时执行 npm ci，再启动 Vite。
+4. 后端启动时 Flyway 在 v1.0 迁移到 V9，v1.1 迁移到 V10，Hibernate 随后校验结构。确认日志中数据库连接成功，向量模型可见后入库监听器启动。前端首次安装依赖或锁文件变化时执行 npm ci，再启动 Vite。
 
 ```bash
 npm --prefix frontend ci
@@ -154,12 +154,29 @@ GROUP BY r.tenant_id, r.revision;
 
 <a id="rel05-ops"></a>
 
-## v1.1-CR-01 异常管理演练约定（已定稿，未实现）
+## v1.1-CR-01 异常管理运行与演练
 
-按[设计](versions/v1.1/design.md#REL-05)和[接口约定](04-reference.md#rel05-api)准备隔离环境。下列步骤待实现后执行，不能作为当前可用功能或验收记录。
+按[设计](versions/v1.1/design.md#REL-05)和[接口约定](04-reference.md#rel05-api)准备隔离环境。执行结果见[分项验收](versions/v1.1/verification.md)。管理员从会话侧栏进入“异常管理”，也可直接访问 /diagnostics。默认显示最近 24 小时，按本机时区输入起止时间。
 
 1. 启动前核对实例专用目录权限、磁盘余量、UTC 时钟和 V10 迁移。确认各实例使用不同目录，临时降低轮转上限，验证归档和清理。恢复默认值后再测性能。
 2. 问答异常先取响应 X-Trace-Id 和时间，在异常管理查看采集状态并精确筛选。找不到时按同一追踪号查网关及应用文件。重读本人会话判断提交结果，不能据日志缺失推断请求未执行。
 3. 入库问题沿 jobId、eventId 和尝试次数核对，手动重试沿 parentJobId 回查。区分投递恢复、消费成功和版本发布。保留脱敏时间线，禁止复制请求原文和凭据。
 4. 在隔离实例制造同类错误，核对站内告警触发与解除。断库时检查标准错误、日志和丢失计数，恢复后确认新事件可查、缺口可见。磁盘写失败先检查卷与权限，不手工清空其他实例日志。
 5. 验收按 [REL-05 七项场景](versions/v1.1/requirements.md#REL-05)登记构建、参数、预期、实际和脱敏证据。演练关闭采集及回退后复查登录、问答和入库，保留 V10 数据。
+
+### v1.1 部署参数与恢复顺序
+
+先备份数据库，核对两个 Java 进程的日志根目录和磁盘容量。先让一个后端实例执行 Flyway V10，再启动其他实例、网关和前端。V10 不回填历史错误，不更改已发布指针。首次运行前应在授权测试环境执行[隔离演练](../verification/v1.1/README.md)。
+
+| 参数 | 默认 | 作用 |
+|---|---|---|
+| DIAGNOSTICS_DIRECTORY | ./data/diagnostics | 两个服务的日志根目录，使用服务账号持有的本地目录 |
+| DIAGNOSTICS_INSTANCE | backend 或 gateway | 每个进程指定独立、重启后稳定的名称，仅字母、数字、下划线和连字符，最长 64。实例目录要求 0700，同一数据库的应用实例名也不可重复 |
+| diagnostics.max-file、diagnostics.max-total、diagnostics.days | 50MB、1GB、14 | 日志单文件、压缩归档总量、保留天数。活动文件为 current.log，按 UTC 日期和序号压缩。归档清理在启动或滚动时触发 |
+| DIAGNOSTICS_CAPACITY | 1024 | 后端异步队列容量。关注 diagnostics.dropped 与 diagnostics.file.errors，以及标准错误 DIAGNOSTICS_WRITE_FAILED、DIAGNOSTICS_FILE_UNAVAILABLE |
+| DIAGNOSTICS_ENABLED | true | 后端关闭时跳过采集、调度和管理接口。日志文件需另按服务目录管理 |
+| VITE_DIAGNOSTICS_ENABLED | true | 构建前设 false 隐藏管理入口。仅隐藏页面不能代替后端角色和租户校验 |
+
+告警每分钟计算一次，按租户、来源、错误码分组，最近 5 分钟有 5 条 ERROR 时触发。INFO 与 WARN 不触发。页面每分钟刷新活动告警。查询接口中 PARTIAL 指已知采集缺口，UNKNOWN 包含启动、异常重启及心跳不确定区间。故障期间文件不自动回灌。事件、解除后的告警及结束的缺口每天 UTC 02:00 清理超过 30 天的记录，每批 1000 条。
+
+回退时先以关闭入口的配置构建前端，停止新请求并等待队列排空，关闭后端采集与告警，再按演练结果选择兼容包。保留 V10 表及 Flyway 历史，不以删除诊断数据解决兼容性问题。旧版自身不含 v1.1 的受管日志脱敏，应继续限制进程输出访问权限。核对登录、会话、入库和发布指针，任何一步失败时停止切换并恢复已验证的组合。
