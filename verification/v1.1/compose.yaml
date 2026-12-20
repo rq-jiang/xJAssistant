@@ -1,0 +1,13 @@
+services:
+  db:
+    image: pgvector/pgvector:1.0.0-pg17-trixie
+    environment:
+      POSTGRES_USER: verify
+      POSTGRES_PASSWORD: ${VERIFY_PASSWORD:?}
+    ports: ["127.0.0.1::5432"]
+  mq:
+    image: rabbitmq:4.1-management
+    environment:
+      RABBITMQ_DEFAULT_USER: verify
+      RABBITMQ_DEFAULT_PASS: ${VERIFY_PASSWORD:?}
+    ports: ["127.0.0.1::5672"]

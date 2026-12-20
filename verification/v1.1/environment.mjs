@@ -1,0 +1,148 @@
+import assert from 'node:assert/strict'
+import { execFileSync, spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { mkdtempSync, rmSync, openSync, closeSync, readFileSync } from 'node:fs'
+import { createServer, request } from 'node:http'
+import { tmpdir, totalmem, release } from 'node:os'
+import { resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { once } from 'node:events'
+
+const root = resolve(import.meta.dirname, '../..')
+const host = '127.0.0.1'
+const url = port => 'http://' + host + ':' + port
+
+export async function until(check, timeout = 90000) {
+  const end = Date.now() + timeout
+  do {
+    if (await check()) return
+    await delay(500)
+  } while (Date.now() < end)
+  throw new Error('等待超时 ' + check.toString().slice(0, 90))
+}
+
+function modelProxy(real) {
+  const calls = { embed: 0, chat: 0 }
+  const gate = Promise.withResolvers()
+  const server = createServer(async (req, res) => {
+    const route = req.url
+    if (!['/api/tags', '/api/chat', '/api/embed'].includes(route)) return res.writeHead(404).end()
+    if (route !== '/api/tags') calls[route.slice(5)]++
+    if (real) {
+      const upstream = request('http://127.0.0.1:11434' + route, {
+        method: req.method, headers: { 'content-type': 'application/json' }
+      }, reply => {
+        res.writeHead(reply.statusCode, reply.headers)
+        reply.on('error', () => res.destroy()).pipe(res)
+      })
+      upstream.on('error', () => res.destroy())
+      res.on('close', () => upstream.destroy())
+      req.pipe(upstream)
+      return
+    }
+    try {
+      let body = ''
+      for await (const chunk of req) body += chunk
+      res.setHeader('Content-Type', 'application/json')
+      if (route === '/api/tags') return res.end(JSON.stringify({ models: [{ name: 'bge-m3:latest', model: 'bge-m3:latest' }] }))
+      if (route === '/api/embed') {
+        const { model, input } = JSON.parse(body)
+        return res.end(JSON.stringify({ model, embeddings: input.map(() => [1, ...Array(1023).fill(0)]) }))
+      }
+      res.setHeader('Content-Type', 'application/x-ndjson')
+      const frame = (content, done) => JSON.stringify({ message: { role: 'assistant', content }, done }) + '\n'
+      res.write(frame('需要发票', false))
+      await gate.promise
+      res.end(frame('和审批单 [1]。', true))
+    } catch { res.destroy() }
+  })
+  return { server, calls, resume: gate.resolve }
+}
+
+export async function isolated(mode, test) {
+  assert.ok(['fixed', 'real'].includes(mode))
+  assert.ok(process.env.JAVA_HOME, '请设置 JAVA_HOME 指向 JDK 21')
+  const run = 'rel01' + randomBytes(6).toString('hex')
+  const password = randomBytes(16).toString('hex')
+  const dir = mkdtempSync(resolve(tmpdir(), run))
+  const proxy = modelProxy(mode === 'real')
+  const children = []
+  const compose = (...args) => execFileSync('docker', ['compose', '-p', run, '-f',
+    resolve(import.meta.dirname, 'compose.yaml'), ...args], {
+    encoding: 'utf8', timeout: 90000, stdio: ['ignore','pipe','pipe'],
+    env: { PATH: process.env.PATH, HOME: process.env.HOME, VERIFY_PASSWORD: password,
+      COMPOSE_DISABLE_ENV_FILE: '1' }
+  }).trim()
+  const sql = query => compose('exec','-T','db','psql','-U','verify','-Atc',query)
+  const env = { PATH: process.env.PATH, HOME: dir, JWT_SECRET: randomBytes(48).toString('base64'),
+    JWT_ISSUER: run, SERVER_ADDRESS: host }
+  async function start(name, jar, settings) {
+    const log = resolve(dir, name + '.log')
+    const fd = openSync(log, 'w', 0o600)
+    const child = spawn(resolve(process.env.JAVA_HOME, 'bin/java'), ['-jar', resolve(root, jar)], {
+      cwd: dir, env: { ...env, ...settings }, stdio: ['ignore',fd,fd]
+    })
+    closeSync(fd)
+    children.push(child)
+    let port
+    await until(() => {
+      const lines = readFileSync(log,'utf8')
+      if (child.exitCode !== null) throw new Error(name + ' 启动失败 ' + (lines.match(/Caused by: [\w.$]+/g) || []))
+      port = lines.match(/(?:Tomcat|Netty) started on port (\d+)/)?.[1]
+      return port
+    })
+    return url(port)
+  }
+  console.log({ run, mode, commit: execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),
+    system: release(), memory: totalmem(), node: process.version })
+  try {
+    compose('up','-d')
+    const port = (service, internal) => {
+      const address = compose('port',service,String(internal))
+      assert.match(address, /^127\.0\.0\.1:\d+$/)
+      return address.split(':')[1]
+    }
+    const db = port('db',5432), mq = port('mq',5672)
+    const containers = compose('ps','--format','json').split('\n').map(line => JSON.parse(line))
+    assert.equal(containers.length,2)
+    assert.ok(containers.every(c => c.Project === run))
+    console.log(containers.map(c => c.Image))
+    await until(() => {
+      try {
+        if (sql('select current_database()') !== 'verify') return false
+        compose('exec','-T','mq','rabbitmq-diagnostics','-q','check_port_connectivity')
+        return true
+      }
+      catch { return false }
+    })
+    proxy.server.listen(0,host)
+    await once(proxy.server,'listening')
+    const app = await start('app','target/enterprise-support-chat-0.1.0.jar',{
+      PORT:'0', DATABASE_URL:'jdbc:postgresql://' + host + ':' + db + '/verify',
+      DATABASE_USERNAME:'verify', DATABASE_PASSWORD:password, RABBITMQ_HOST:host, RABBITMQ_PORT:mq,
+      RABBITMQ_USERNAME:'verify', RABBITMQ_PASSWORD:password, APP_ADMIN_USERNAME:'verifyadmin',
+      APP_ADMIN_PASSWORD:password, APP_KNOWLEDGE_STORAGE_LOCALROOT:resolve(dir,'objects'),
+      OLLAMA_BASE_URL:url(proxy.server.address().port)
+    })
+    assert.equal(sql('select count(*) from flyway_schema_history where success'), '9')
+    await until(() => readFileSync(resolve(dir,'app.log'),'utf8').includes('ingestion consumer started'))
+    const gateway = await start('gateway','gateway/target/support-api-gateway-0.1.0.jar',{
+      GATEWAY_PORT:'0', CHAT_API_URL:app
+    })
+    await until(async () => (await (await fetch(gateway + '/actuator/health')).json()).status === 'UP')
+    await test({ gateway, password, sql, proxy, mode })
+  } finally {
+    proxy.resume()
+    for (const child of children.reverse()) {
+      if (child.exitCode !== null || child.signalCode) continue
+      const stopped = once(child,'exit')
+      child.kill()
+      const force = setTimeout(() => child.kill('SIGKILL'), 10000)
+      await stopped
+      clearTimeout(force)
+    }
+    proxy.server.close()
+    proxy.server.closeAllConnections()
+    try { compose('down','-v') } finally { rmSync(dir,{recursive:true,force:true}) }
+  }
+}
