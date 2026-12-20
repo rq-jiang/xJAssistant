@@ -25,6 +25,16 @@ async function normal(env) {
     await page.reload()
     await initial
     const stream = origin + 'api' + path + '/messages/stream'
+    // Chrome DevTools may decode SSE as Latin-1. Read a clone through
+    // the browser's UTF-8 Fetch API without delaying the Vue reader.
+    await page.evaluate(() => {
+      const original = window.fetch
+      window.fetch = async (...args) => {
+        const response = await original(...args)
+        if (response.url.endsWith('/messages/stream')) window.streamBody = response.clone().text()
+        return response
+      }
+    })
     let posts = 0
     page.on('request', r => { if (r.url() === stream && r.method() === 'POST') posts++ })
     const response = page.waitForResponse(r => r.url() === stream)
@@ -45,7 +55,7 @@ async function normal(env) {
     const trace = res.headers()['x-trace-id']
     assert.match(trace,/^[a-f0-9]{32}$/)
     await page.getByLabel('发送消息').waitFor({ timeout:450000 })
-    const frames = (await res.text()).replaceAll('\r','').split('\n\n')
+    const frames = (await page.evaluate(() => window.streamBody)).replaceAll('\r','').split('\n\n')
     const done = frames.filter(x => x.startsWith('event:done'))
     const deltas = frames.filter(x => x.startsWith('event:delta'))
     assert.equal(done.length,1)
