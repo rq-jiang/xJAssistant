@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.util.*;
 
 @RestController
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="diagnostics.enabled",matchIfMissing=true)
 @RequestMapping("/api/admin/diagnostics")
 public class DiagnosticController {
     private static final String FIELDS="""
@@ -157,7 +158,7 @@ public class DiagnosticController {
                 .mapToLong(row -> ((Number)row.get("n")).longValue()).sum();
         String coverage=db.queryForObject("""
                 select case when bool_or(state='PARTIAL') then 'PARTIAL'
-                  when bool_or(state='UNKNOWN') then 'UNKNOWN' else 'OK' end
+                  when bool_or(state='UNKNOWN' or (state='RUNNING' and started_at<now()-interval '60 seconds')) then 'UNKNOWN' else 'OK' end
                 from diagnostic_coverage where started_at<:to and (ended_at is null or ended_at>:from)
                 """,params,String.class);
         return Map.of("total",total,"counts",counts,"coverage",diagnostics.healthy()?coverage:"UNKNOWN","asOf",now);

@@ -169,10 +169,10 @@ export async function isolated(mode, test, { cache = true, suite = "rel01", upgr
     })
     await until(async () => (await (await fetch(gateway + '/actuator/health')).json()).status === 'UP')
     async function shortGateway() {
-      const issuer = await start('short',jar,{ ...settings, JWT_TTL:'PT10S',
+      const issuer = await start('short',jar,{ ...settings, DIAGNOSTICS_INSTANCE:'short', JWT_TTL:'PT10S',
         APP_ADMIN_USERNAME:'', APP_ADMIN_PASSWORD:'' })
       return start('short-gateway','gateway/target/support-api-gateway-0.1.0.jar',{
-        GATEWAY_PORT:'0', CHAT_API_URL:issuer
+        GATEWAY_PORT:'0', DIAGNOSTICS_INSTANCE:'short-gateway', CHAT_API_URL:issuer
       })
     }
     const broker = async (path, data) => {

@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 @Component
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="diagnostics.enabled",matchIfMissing=true)
 public class AlertMonitor {
     private final JdbcTemplate db;
     private final Diagnostics diagnostics;
@@ -40,7 +41,7 @@ public class AlertMonitor {
                   window_count=(select count(*) from diagnostic_event e where e.tenant_id=a.tenant_id
                     and e.source=a.source and e.code=a.code and e.level='ERROR' and occurred_at>=? and occurred_at<?)
                 where a.status='ACTIVE' and a.updated_at<? and not exists
-                  (select 1 from diagnostic_coverage where started_at<? and (ended_at is null or ended_at>?))
+                  (select 1 from diagnostic_coverage where (state<>'RUNNING' or started_at<now()-interval '60 seconds') and started_at<? and (ended_at is null or ended_at>?))
                 """,to,to,from,to,to,to,from);
     }
 

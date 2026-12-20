@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
@@ -25,7 +26,7 @@ public class Diagnostics {
     private final ThreadPoolExecutor writer;
     private final Counter dropped;
     private final boolean enabled;
-    private final UUID instance = UUID.randomUUID();
+    private UUID instance = UUID.randomUUID();
     private final Instant started = Instant.now();
     private final AtomicLong missed = new AtomicLong();
     private volatile Instant checked;
@@ -40,6 +41,11 @@ public class Diagnostics {
         dropped=metrics.counter("diagnostics.dropped");
         writer=new ThreadPoolExecutor(1,1,0,TimeUnit.SECONDS,new ArrayBlockingQueue<>(capacity),
                 Thread.ofPlatform().daemon().name("diagnostic-writer").factory());
+    }
+
+    @org.springframework.beans.factory.annotation.Value("${diagnostics.instance:backend}")
+    void instanceName(String name) {
+        instance=UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8));
     }
 
     public record Context(UUID tenant, UUID user, String trace, UUID session, UUID job, UUID event, Integer attempt) {
@@ -118,12 +124,18 @@ public class Diagnostics {
         if (!enabled) return;
         Instant now=Instant.now();
         try {
+            // A persisted heartbeat bounds the uncertain interval after a crash.
             if (checked==null) {
                 db.update("""
                     insert into diagnostic_coverage(id,instance_id,started_at,ended_at,state)
-                    values(?,?,?,?,'UNKNOWN') on conflict(id) do nothing
-                    """,instance,instance,Timestamp.from(started),Timestamp.from(now));
+                    select gen_random_uuid(),?,coalesce(min(started_at),?),?,'UNKNOWN'
+                    from diagnostic_coverage where id=? and state='RUNNING'
+                    """,instance,Timestamp.from(started),Timestamp.from(now),instance);
             }
+            db.update("""
+                insert into diagnostic_coverage(id,instance_id,started_at,state) values(?,?,?,'RUNNING')
+                on conflict(id) do update set started_at=excluded.started_at,ended_at=null,state='RUNNING'
+                """,instance,instance,Timestamp.from(now));
             Instant start;
             long count;
             synchronized (this) { start=gap; count=missed.get(); }
@@ -135,7 +147,6 @@ public class Diagnostics {
                 synchronized (this) { if (missed.addAndGet(-count)==0) gap=null; }
             }
             db.queryForObject("select exists(select 1 from diagnostic_event)",Boolean.class);
-
             checked=now;
         } catch (RuntimeException unavailable) {
             synchronized (this) { if (gap==null) gap=now; }
@@ -150,7 +161,16 @@ public class Diagnostics {
     void stop() {
         writer.shutdown();
         try {
-            if (writer.awaitTermination(5,TimeUnit.SECONDS)) return;
+            if (writer.awaitTermination(5,TimeUnit.SECONDS)) {
+                if (enabled && checked!=null && gap==null) {
+                    try {
+                        db.update("delete from diagnostic_coverage where id=? and state='RUNNING'",instance);
+                    } catch (RuntimeException ignored) {
+                        // Keep the last heartbeat so restart marks this interval unknown.
+                    }
+                }
+                return;
+            }
         } catch (InterruptedException ex) { Thread.currentThread().interrupt(); }
         lost(Instant.now(),writer.shutdownNow().size()+1);
     }
