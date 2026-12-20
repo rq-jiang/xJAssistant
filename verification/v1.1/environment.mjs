@@ -68,7 +68,7 @@ function modelProxy(real) {
   return { server, calls, control, resume: gate.resolve }
 }
 
-export async function isolated(mode, test, { cache = true, suite = "rel01" } = {}) {
+export async function isolated(mode, test, { cache = true, suite = "rel01", upgrade = false } = {}) {
   assert.ok(['fixed', 'real'].includes(mode))
   assert.ok(process.env.JAVA_HOME, '请设置 JAVA_HOME 指向 JDK 21')
   assert.match(suite,/^rel0[1-5]$/)
@@ -105,6 +105,14 @@ export async function isolated(mode, test, { cache = true, suite = "rel01" } = {
     })
     return url(port)
   }
+  async function stop(child) {
+    if (child.exitCode !== null || child.signalCode) return
+    const stopped = once(child,'exit')
+    child.kill()
+    const force = setTimeout(() => child.kill('SIGKILL'), 10000)
+    await stopped
+    clearTimeout(force)
+  }
   console.log({ run, mode, commit: execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),
     system: release(), memory: totalmem(), node: process.version })
   try {
@@ -137,6 +145,22 @@ export async function isolated(mode, test, { cache = true, suite = "rel01" } = {
       APP_ADMIN_PASSWORD:password, APP_KNOWLEDGE_STORAGE_LOCALROOT:resolve(dir,'objects'),
       OLLAMA_BASE_URL:url(proxy.server.address().port)
     }
+    const gatewayJar='gateway/target/support-api-gateway-0.1.0.jar'
+    if (upgrade) {
+      assert.equal(suite,'rel05')
+      assert.ok(process.env.REL05_V9_JAR)
+      const old = await start('previous',process.env.REL05_V9_JAR,settings)
+      const previousGateway=await start('previous-gateway',gatewayJar,{GATEWAY_PORT:'0',CHAT_API_URL:old})
+      assert.equal(sql('select count(*) from flyway_schema_history where success'),'9')
+      const registration=await fetch(previousGateway+'/api/auth/register',{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'legacytest',password})
+      })
+      assert.equal(registration.status,201)
+      await stop(children.at(-1))
+      await stop(children.at(-2))
+      settings.APP_ADMIN_USERNAME=''
+      settings.APP_ADMIN_PASSWORD=''
+    }
     const app = await start('app',jar,settings)
     assert.equal(sql('select count(*) from flyway_schema_history where success'), '10')
     await until(() => readFileSync(resolve(dir,'app.log'),'utf8').includes('ingestion consumer started'))
@@ -164,17 +188,18 @@ export async function isolated(mode, test, { cache = true, suite = "rel01" } = {
       assert.ok(['stop_app','start_app'].includes(action))
       compose('exec','-T','mq','rabbitmqctl',action)
     }
-    await test({ gateway, password, sql, proxy, mode, shortGateway, broker, rabbit, dir, run })
+    async function rollback() {
+      assert.ok(upgrade)
+      await stop(children.at(-1))
+      await stop(children.at(-2))
+      const server=await start('rollback',process.env.REL05_V9_JAR,settings)
+      return start('rollback-gateway',gatewayJar,{GATEWAY_PORT:'0',CHAT_API_URL:server})
+    }
+    await test({ gateway, password, sql, proxy, mode, shortGateway, broker, rabbit, dir, run,
+      rollback, databaseUrl:settings.DATABASE_URL })
   } finally {
     proxy.resume()
-    for (const child of children.reverse()) {
-      if (child.exitCode !== null || child.signalCode) continue
-      const stopped = once(child,'exit')
-      child.kill()
-      const force = setTimeout(() => child.kill('SIGKILL'), 10000)
-      await stopped
-      clearTimeout(force)
-    }
+    for (const child of children.reverse()) await stop(child)
     proxy.server.close()
     proxy.server.closeAllConnections()
     try { compose('down','-v') } finally { rmSync(dir,{recursive:true,force:true}) }

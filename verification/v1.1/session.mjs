@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { until } from './environment.mjs'
 
-export async function clients({ gateway, password }) {
+export async function clients({ gateway, password }, suffix='') {
   async function api(path, token, data, status = 200) {
     const form = data instanceof FormData
     const response = await fetch(gateway + '/api' + path, {
@@ -15,10 +15,10 @@ export async function clients({ gateway, password }) {
   }
   const { accessToken: admin } = await api('/auth/login', null, { username:'verifyadmin', password })
   const register = async username => (await api('/auth/register',null,{ username,password },201)).accessToken
-  const user = await register('verifyalice')
-  const other = await register('verifybob')
+  const user = await register('verifyalice'+suffix)
+  const other = await register('verifybob'+suffix)
   const base = '/admin/knowledge-bases'
-  const kb = await api(base,admin,{ name:'测试制度' },201)
+  const kb = await api(base,admin,{ name:'测试制度'+suffix },201)
   const docs = base + '/' + kb.id + '/documents'
   const upload = (text, docId) => {
     const form = new FormData()
