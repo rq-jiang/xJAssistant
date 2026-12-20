@@ -4,11 +4,11 @@
 
 ## 当前交接
 
-- **最后核验点**　`423c49c`，v1.1 [REL-02 分项复验](versions/v1.1/verification.md)。业务基线仍为 `4ec3a78`，v1.0 验收记录 `4469124`。下次从核验点向后检查，含后续台账提交。
+- **最后核验点**　`6689863`，v1.1 [REL-03 复验及反例](versions/v1.1/verification.md)。业务基线仍为 `4ec3a78`，v1.0 验收记录 `4469124`。下次从核验点向后检查，含后续台账提交。
 - **当前状态**　2026-12-21 用户确认 [需求](versions/v1.1/requirements.md) 与 [概要设计](versions/v1.1/design.md) `455e6f2`，含 CR-01。开发中，REL-01、02 分项通过，01-A 含真实 Ollama，异常路径采用受控注入。整版未验收。
 - **上一版**　2026-12-20 v1.0 [本地基线复验通过](versions/v1.0/retest.md)，尚未发布。18 项中 11 项实测通过，7 项结合故障或延迟注入通过。[复验摘录](versions/v1.0/retest-evidence.txt)与[首轮失败记录](versions/v1.0/verification.md)分开保存。
 - **后续观察**　小数点后换行可能影响金额理解，两个实例并发初始化同一管理员会触发唯一约束，窄屏管理页需经问答侧栏退出。见[复验报告末节](versions/v1.0/retest.md)。三项均未变更现有约定。
-- **下一项**　REL-03 缓存调用矩阵、并发发布及双向题对。REL-05 核对主动取消伴随的断链日志，避免误计系统故障。
+- **下一项**　REL-03 路径通过，03-D 金额反例待决。准备 REL-04 题集和 REL-05 异常管理。REL-05 核对主动取消伴随的断链日志，避免误计系统故障。
 
 <a id="tracking"></a>
 
@@ -34,7 +34,7 @@
 | 版本与需求 | 状态 | 概要设计依据 | 实现与验收 |
 |---|---|---|---|
 | [v1.0](02-requirements.md) | 已验收，未发布 | [03 概要设计](03-design.md)，`d6df54d`、`67576e9` | [首轮](versions/v1.0/verification.md) → [复验通过](versions/v1.0/retest.md) |
-| [v1.1](versions/v1.1/requirements.md) | 需求定稿 | [概要设计定稿](versions/v1.1/design.md) `455e6f2` | [REL-01、02 分项通过](versions/v1.1/verification.md)，REL-03～05 待验 |
+| [v1.1](versions/v1.1/requirements.md) | 需求定稿 | [概要设计定稿](versions/v1.1/design.md) `455e6f2` | [REL-01、02 分项通过](versions/v1.1/verification.md)，REL-03 已测有反例，REL-04～05 待验 |
 | [v1.2](versions/v1.2/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
 | [v1.3](versions/v1.3/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
 | [v1.4](versions/v1.4/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
@@ -89,6 +89,7 @@ git show --stat 127d60f
 | v1.1 / REL-01 01-A | 分项通过 | 定稿 `455e6f2` | `e68e2e6`、`8d37926`、`7562224` | [首轮失败及复跑](versions/v1.1/verification.md)，固定两段及真实模型均通过 | 01-B 过期令牌 |
 | v1.1 / REL-01 01-B～E、双 504 | 分项通过 | 定稿 `455e6f2` | `2d8ef91`、`da9e147`、`1bd014b`、`e621bd0` | [六项受控复验与两次测试修正](versions/v1.1/verification.md) | REL-02 02-A |
 | v1.1 / REL-02 | 五项混合通过 | 定稿 `455e6f2` | `423c49c` | [隔离队列与注入证据](versions/v1.1/verification.md) | REL-03 |
+| v1.1 / REL-03 | 已测有反例 | 定稿 `455e6f2` | `6689863` | [双向题对](versions/v1.1/verification.md) | CR-02 |
 
 <a id="changes"></a>
 
@@ -109,3 +110,7 @@ git show --stat 127d60f
 | v1.0-CR-01 / A02 | [退出与换号复现](versions/v1.0/verification.md#account) | 同一标签页可能保留前账号草稿和密码框内容 | 建议统一清理用户临时状态并恢复登录模式，备选重新加载页面 | 2026-12-20 采纳建议 | `67576e9` | `a651d8f` [复验](versions/v1.0/retest.md) | 已验证 |
 | v1.0-CR-02 / R01 | [金额误命中](versions/v1.0/verification.md#amount) | 1.5 万与 15 万误用同一答案 | 建议含关键数字时跳过共享缓存并使旧键失效，备选双路径校验数值与单位 | 2026-12-20 采纳建议 | `67576e9` | `27379f5` [复验](versions/v1.0/retest.md) | 已验证 |
 | v1.0-CR-03 / K04 | [无正文 PDF](versions/v1.0/verification.md#pdf) | 元数据成为可发布切片 | 建议提取时隔离正文与元数据，备选过滤已知字符串但覆盖不足 | 2026-12-20 采纳建议 | `67576e9` | `4ec3a78` [复验](versions/v1.0/retest.md) | 已验证 |
+
+### v1.1-CR-02　小数断句（待决）
+
+2026-12-21，原需求只跟踪小数反例，见 [REL-03 实测](versions/v1.1/verification.md)。金额正反序出现审批人错误和无依据门槛。建议保护数字间句点，增加切片与真实双向回归，重建隔离索引，存量资料另行安排。备选保留原规则，后续版本处理。决策前暂停该规则变更，独立推进异常管理与题集。
