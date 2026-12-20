@@ -4,11 +4,11 @@
 
 ## 当前交接
 
-- **最后核验点**　`455e6f2`，v1.1 需求与设计定稿。业务基线仍为 `4ec3a78`，v1.0 验收记录 `4469124`。下次从核验点向后检查，含后续台账提交。
-- **当前状态**　2026-12-21 用户确认 [需求](versions/v1.1/requirements.md) 与 [概要设计](versions/v1.1/design.md) `455e6f2`，含 CR-01。进入开发，尚无本版验收。
+- **最后核验点**　`7562224`，v1.1 [01-A 双组复跑](versions/v1.1/verification.md)。业务基线仍为 `4ec3a78`，v1.0 验收记录 `4469124`。下次从核验点向后检查，含后续台账提交。
+- **当前状态**　2026-12-21 用户确认 [需求](versions/v1.1/requirements.md) 与 [概要设计](versions/v1.1/design.md) `455e6f2`，含 CR-01。开发中，01-A 模拟与真实 Ollama 均通过，整版未验收。
 - **上一版**　2026-12-20 v1.0 [本地基线复验通过](versions/v1.0/retest.md)，尚未发布。18 项中 11 项实测通过，7 项结合故障或延迟注入通过。[复验摘录](versions/v1.0/retest-evidence.txt)与[首轮失败记录](versions/v1.0/verification.md)分开保存。
 - **后续观察**　小数点后换行可能影响金额理解，两个实例并发初始化同一管理员会触发唯一约束，窄屏管理页需经问答侧栏退出。见[复验报告末节](versions/v1.0/retest.md)。三项均未变更现有约定。
-- **下一项**　REL-01 先建隔离环境，跑 01-A 受控与真实模型两组。
+- **下一项**　REL-01 01-B 用共享签名的短效实例验证过期请求 401、登录状态清理及零写入零推理。
 
 <a id="tracking"></a>
 
@@ -34,7 +34,7 @@
 | 版本与需求 | 状态 | 概要设计依据 | 实现与验收 |
 |---|---|---|---|
 | [v1.0](02-requirements.md) | 已验收，未发布 | [03 概要设计](03-design.md)，`d6df54d`、`67576e9` | [首轮](versions/v1.0/verification.md) → [复验通过](versions/v1.0/retest.md) |
-| [v1.1](versions/v1.1/requirements.md) | 需求定稿 | [概要设计定稿](versions/v1.1/design.md) `455e6f2` | REL-01～05 已按场景梳理，尚无实现和验收记录 |
+| [v1.1](versions/v1.1/requirements.md) | 需求定稿 | [概要设计定稿](versions/v1.1/design.md) `455e6f2` | [01-A 通过](versions/v1.1/verification.md)，其余待验 |
 | [v1.2](versions/v1.2/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
 | [v1.3](versions/v1.3/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
 | [v1.4](versions/v1.4/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
@@ -84,8 +84,9 @@ git show --stat 127d60f
 | v1.0 / R01 | 复验通过 | `67576e9` [设计](03-design.md#R01) | 后端 `27379f5` | [金额与两级缓存对照](versions/v1.0/retest.md) | 切换前关闭旧实例缓存 |
 | v1.0 / K04 | 复验通过 | `67576e9` [设计](03-design.md#K04) | 后端 `4ec3a78` | [纯图与同名正文对照](versions/v1.0/retest.md) | 发布前核查历史资料 |
 | v1.0 / 18 项 | 本地已验收 | `67576e9` [需求](02-requirements.md) 与 [设计](03-design.md) | `127d60f` 基线及以上三项 | [命令和逐项结果](versions/v1.0/retest.md) · [实测输出](versions/v1.0/retest-evidence.txt) | 2026-12-20 通过，未发布 |
-| v1.1 / REL-01～04 | 已定稿 | `3554208` [需求](versions/v1.1/requirements.md)，`eb802ec` [设计](versions/v1.1/design.md) | 不涉及 | `git diff --check`，本地 Python 核对 4 对锚点、18 个场景和相对链接。[预检](versions/v1.1/preflight.md) `efa638e` 已复跑已有测试，未执行本版业务验收 | 按定稿实施 |
+| v1.1 / REL-01～04 | 已定稿 | `3554208` [需求](versions/v1.1/requirements.md)，`eb802ec` [设计](versions/v1.1/design.md) | 不涉及 | `git diff --check`，本地 Python 核对 4 对锚点、18 个场景和相对链接。[预检](versions/v1.1/preflight.md) `efa638e` 已复跑已有测试，预检时未执行本版业务验收 | 按定稿实施 |
 | v1.1 / REL-05 | 已定稿 | `061af82` [七项验收](versions/v1.1/requirements.md#REL-05)与[设计](versions/v1.1/design.md#REL-05) | 未编码 | git diff --check 与本地 Python 核对链接、需求锚点、18 个原场景、7 个新增编号和工时加总。未执行新增用例 | 按定稿实施 |
+| v1.1 / REL-01 01-A | 分项通过 | 定稿 `455e6f2` | `e68e2e6`、`8d37926`、`7562224` | [首轮失败及复跑](versions/v1.1/verification.md)，固定两段及真实模型均通过 | 01-B 过期令牌 |
 
 <a id="changes"></a>
 
