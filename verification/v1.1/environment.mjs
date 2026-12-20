@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { mkdtempSync, rmSync, openSync, closeSync, readFileSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, rmSync, openSync, closeSync, readFileSync } from 'node:fs'
 import { createServer, request } from 'node:http'
 import { tmpdir, totalmem, release } from 'node:os'
 import { resolve } from 'node:path'
@@ -88,8 +88,10 @@ export async function isolated(mode, test, { cache = true, suite = "rel01" } = {
     JWT_ISSUER: run, SERVER_ADDRESS: host }
   async function start(name, jar, settings) {
     const log = resolve(dir, name + '.log')
+    const archive = resolve(dir,name + '.jar')
+    copyFileSync(resolve(root,jar),archive)
     const fd = openSync(log, 'w', 0o600)
-    const child = spawn(resolve(process.env.JAVA_HOME, 'bin/java'), ['-jar', resolve(root, jar)], {
+    const child = spawn(resolve(process.env.JAVA_HOME, 'bin/java'), ['-jar', archive], {
       cwd: dir, env: { ...env, ...settings }, stdio: ['ignore',fd,fd]
     })
     closeSync(fd)
