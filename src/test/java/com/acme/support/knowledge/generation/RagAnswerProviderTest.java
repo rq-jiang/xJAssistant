@@ -76,4 +76,50 @@ class RagAnswerProviderTest {
         verify(retriever, never()).embedQuery(any());
         verify(model, never()).stream(any(), any(), any());
     }
+
+    @Test
+    void historyBypassesCache() {
+        String q = "还要谁审批？";
+        when(retriever.embedQuery(q)).thenReturn(vector);
+        when(retriever.retrieve(q, tenant, vector)).thenReturn(sources);
+        when(model.stream(anyString(), anyList(), any())).thenReturn("主管");
+        var history = List.of(turn("怎么申请？"),turn(q));
+        assertEquals("主管",provider.answer(q,history,tenant).content());
+        verifyNoInteractions(revisions,cache);
+    }
+
+    private com.acme.support.domain.ChatMessage turn(String text) {
+        return new com.acme.support.domain.ChatMessage(UUID.randomUUID(),
+                com.acme.support.domain.ChatMessage.Role.USER,text,java.time.Instant.now());
+    }
+
+    @Test
+    void noEvidenceSkipsGenerationAndStorage() {
+        when(cache.isEnabled()).thenReturn(true);
+        when(revisions.current(tenant)).thenReturn(3L);
+        when(model.cacheFingerprint(anyString())).thenReturn("new");
+        when(retriever.embedQuery("宠物托管")).thenReturn(vector);
+        var answer = provider.answer("宠物托管",List.of(),tenant);
+        assertEquals(List.of(),answer.citations());
+        verify(retriever).retrieve("宠物托管",tenant,vector);
+        verify(model,never()).stream(any(),any(),any());
+        verify(cache,never()).store(any(),anyLong(),any(),any(),any(),any(),any());
+    }
+
+    @Test
+    void semanticHitUsesEmbeddingButSkipsRetrievalAndGeneration() {
+        when(cache.isEnabled()).thenReturn(true);
+        when(revisions.current(tenant)).thenReturn(3L);
+        when(model.cacheFingerprint(anyString())).thenReturn("new");
+        when(retriever.embedQuery("报销流程")).thenReturn(vector);
+        when(cache.findSimilar(tenant,vector,"new")).thenReturn(Optional.of(
+                new RagAnswerCache.CachedAnswer(UUID.randomUUID(),"同义回答",sources)));
+        var answer = provider.answer("报销流程",List.of(),tenant);
+        assertEquals("同义回答",answer.content());
+        assertEquals(sources,answer.citations());
+        verify(cache).findExact(tenant,"报销流程","new");
+        verify(retriever,never()).retrieve(any(),any(),any());
+        verify(model,never()).stream(any(),any(),any());
+        verify(cache,never()).store(any(),anyLong(),any(),any(),any(),any(),any());
+    }
 }

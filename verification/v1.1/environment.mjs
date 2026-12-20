@@ -51,18 +51,18 @@ function modelProxy(real) {
       if (route === '/api/embed') {
         const { model, input } = JSON.parse(body)
         if (control.failBatch?.(input)) return res.writeHead(504).end('{}')
-        return res.end(JSON.stringify({ model, embeddings: input.map(() => [1, ...Array(1023).fill(0)]) }))
+        return res.end(JSON.stringify({ model, embeddings: input.map(text => control.vector?.(text) ?? [1, ...Array(1023).fill(0)]) }))
       }
       res.setHeader('Content-Type', 'application/x-ndjson')
       const frame = (content, done) => JSON.stringify({ message: { role: 'assistant', content }, done }) + '\n'
-      res.write(frame('需要发票', false))
+      res.write(frame(control.first ?? '需要发票', false))
       if (control.fault === 'truncate') return res.end()
       if (control.fault === 'pause') {
         // Keep the model stream open until the backend disconnects or teardown runs.
         res.on('close', () => { control.disconnected = !res.writableEnded })
         await gate.promise
       } else if (!control.fault) await gate.promise
-      res.end(frame('和审批单 [1]。', true))
+      res.end(frame(control.last ?? '和审批单 [1]。', true))
     } catch { res.destroy() }
   })
   return { server, calls, control, resume: gate.resolve }
