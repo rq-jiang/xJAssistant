@@ -10,6 +10,9 @@ const file=name=>resolve(folder,name)
 const reviewFile=file('review.json')
 const ratings=existsSync(reviewFile) ? JSON.parse(readFileSync(reviewFile,'utf8')) : {}
 const reviews={}, lines=['# REL-04 真实模型基线','',
+  '[离线人工复核页](review.html) · [标注与资料](../../../verification/v1.1/samples.mjs) · [复跑入口](../../../verification/v1.1/README.md)','',
+  '本地实测采用 Mac14,2、16 GiB、交流供电，bge-m3 与 qwen3.5:4b，单并发、Top K 6、最低分 0.35、语义阈值 0.96。每组链接旁的提交号为执行时工作树 HEAD。本轮使用同一套启用 V10 的应用与网关包（运行时代码 22fc1b4），不含随后增加的心跳缺口和回退开关。','',
+  '题集共 36 个不同问题，重复三轮。Hit@6 按标注章节计算，不能据此推断回答准确率。仅 9 章合成资料，本结果不代表真实知识库和并发容量。','',
   '按题号固定顺序执行。只有正常组的目标轮计入召回和拒答，预热与前置对话单列在原始明细中。复用组按实际调用与命中计数分类。毫秒计时从发起请求至首个非空增量和 done。','']
 function ratio(n,d) {
   return d ? n+'/'+d+'（'+(100*n/d).toFixed(1)+'%）' : '0/0（不可计算）'
@@ -80,7 +83,7 @@ function report(group,name) {
     }
     lines.push('','每题允许一个章节，按同版文档与章节映射计数。金额章节实际摘录中的小数换行保留，章节命中不代表数字完整。')
     const missing=rows.filter(r=>!r.sample.refuse && r.hit6===false)
-    lines.push('未召回的题号与轮次为 '+(missing.map(r=>r.id+' / '+r.round).join('，')||'无')+'。')
+    lines.push(missing.length?'未召回的题号与轮次为 '+missing.map(r=>r.id+' / '+r.round).join('，')+'。':'所有可评的应答题都召回了标注章节。')
     const answered=rows.filter(r=>!r.sample.refuse && !r.error)
     const unknown=rows.filter(r=>r.sample.refuse)
     const sum=k=>answered.reduce((a,r)=>a+r.grade[k],0)
@@ -88,7 +91,7 @@ function report(group,name) {
     lines.push('无依据拒答率 '+(unknown.every(r=>r.error||r.grade)?ratio(unknown.filter(r=>r.grade?.refused && r.grade.correct).length,unknown.length):'待人工核对 '+unknown.length+' 次，失败也保留在分母')+'。')
     const flags=answered.filter(r=>r.sample.required.some(k=>!r.text.includes(k)) ||
       !/\[\d+\]/.test(r.text) || [...r.text.matchAll(/\[(\d+)\]/g)].some(m=>+m[1]<1||+m[1]>r.refs.length))
-    lines.push('','规则提示（必需要点未逐字出现、无编号或编号越界，仅供复核）共 '+flags.length+' 次。',flags.map(r=>r.id+' / '+r.round).join('，')||'无')
+    lines.push('','规则提示（必需要点未逐字出现、无编号或编号越界，仅供复核）共 '+flags.length+' 次。'+flags.map(r=>r.id+' / '+r.round).join('，'))
   } else if (group==='reuse') {
     for (const route of ['exact','semantic']) {
       const actual=rows.filter(r=>r.path===route && !r.error)
