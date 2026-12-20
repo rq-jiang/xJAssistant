@@ -4,11 +4,11 @@
 
 ## 当前交接
 
-- **最后核验点**　`eb802ec`，v1.1 需求与设计评审稿。业务基线仍为 `4ec3a78`，v1.0 验收记录 `4469124`。下次从核验点向后检查，含后续台账提交。
+- **最后核验点**　`efa638e`，v1.1 [环境预检与已有测试复跑](versions/v1.1/preflight.md)。业务基线仍为 `4ec3a78`，v1.0 验收记录 `4469124`。下次从核验点向后检查，含后续台账提交。
 - **当前状态**　2026-12-20 开始 v1.1 [需求评审](versions/v1.1/requirements.md)，已有[概要设计评审稿](versions/v1.1/design.md)，未定稿、未编码、未执行本版用例。
 - **上一版**　2026-12-20 v1.0 [本地基线复验通过](versions/v1.0/retest.md)，尚未发布。18 项中 11 项实测通过，7 项结合故障或延迟注入通过。[复验摘录](versions/v1.0/retest-evidence.txt)与[首轮失败记录](versions/v1.0/verification.md)分开保存。
 - **后续观察**　小数点后换行可能影响金额理解，两个实例并发初始化同一管理员会触发唯一约束，窄屏管理页需经问答侧栏退出。见[复验报告末节](versions/v1.0/retest.md)。三项均未变更现有约定。
-- **下一项**　评审核对隔离环境、真实模型与故障注入边界、36 题各 3 轮及人工判分建议。定稿并登记后，从 [REL-01](versions/v1.1/design.md#REL-01) 的独立环境与正常会话闭环开始。
+- **下一项**　2026-12-21 已复跑已有后端 23 项、前端 1 项，网关只确认构建。待用户确认隔离环境、真实模型与故障注入边界、36 题各 3 轮及人工判分建议。定稿并登记后，从 [REL-01](versions/v1.1/design.md#REL-01) 的独立环境与正常会话闭环开始。
 
 <a id="tracking"></a>
 
@@ -84,7 +84,7 @@ git show --stat 127d60f
 | v1.0 / R01 | 复验通过 | `67576e9` [设计](03-design.md#R01) | 后端 `27379f5` | [金额与两级缓存对照](versions/v1.0/retest.md) | 切换前关闭旧实例缓存 |
 | v1.0 / K04 | 复验通过 | `67576e9` [设计](03-design.md#K04) | 后端 `4ec3a78` | [纯图与同名正文对照](versions/v1.0/retest.md) | 发布前核查历史资料 |
 | v1.0 / 18 项 | 本地已验收 | `67576e9` [需求](02-requirements.md) 与 [设计](03-design.md) | `127d60f` 基线及以上三项 | [命令和逐项结果](versions/v1.0/retest.md) · [实测输出](versions/v1.0/retest-evidence.txt) | 2026-12-20 通过，未发布 |
-| v1.1 / REL-01～04 | 评审中 | `3554208` [需求](versions/v1.1/requirements.md)，`eb802ec` [设计](versions/v1.1/design.md)，待定稿 | 不涉及 | `git diff --check`，本地 Python 核对 4 对锚点、18 个场景和相对链接。未执行本版业务验收 | 核定样本与测量条件，再登记可执行设计 |
+| v1.1 / REL-01～04 | 评审中 | `3554208` [需求](versions/v1.1/requirements.md)，`eb802ec` [设计](versions/v1.1/design.md)，待定稿 | 不涉及 | `git diff --check`，本地 Python 核对 4 对锚点、18 个场景和相对链接。[预检](versions/v1.1/preflight.md) `efa638e` 已复跑已有测试，未执行本版业务验收 | 核定样本与测量条件，再登记可执行设计 |
 
 <a id="changes"></a>
 
