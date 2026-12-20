@@ -84,7 +84,7 @@ export async function isolated(mode, test, { cache = true, suite = "rel01" } = {
       COMPOSE_DISABLE_ENV_FILE: '1' }
   }).trim()
   const sql = query => compose('exec','-T','db','psql','-U','verify','-Atc',query)
-  const env = { PATH: process.env.PATH, HOME: dir, JWT_SECRET: randomBytes(48).toString('base64'),
+  const env = { ...(suite === 'rel05' && { DIAGNOSTICS_MAX_FILE:'1KB' }), PATH: process.env.PATH, HOME: dir, JWT_SECRET: randomBytes(48).toString('base64'),
     JWT_ISSUER: run, SERVER_ADDRESS: host }
   async function start(name, jar, settings) {
     const log = resolve(dir, name + '.log')
@@ -164,7 +164,7 @@ export async function isolated(mode, test, { cache = true, suite = "rel01" } = {
       assert.ok(['stop_app','start_app'].includes(action))
       compose('exec','-T','mq','rabbitmqctl',action)
     }
-    await test({ gateway, password, sql, proxy, mode, shortGateway, broker, rabbit })
+    await test({ gateway, password, sql, proxy, mode, shortGateway, broker, rabbit, dir, run })
   } finally {
     proxy.resume()
     for (const child of children.reverse()) {
