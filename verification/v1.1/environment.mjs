@@ -30,7 +30,7 @@ function modelProxy(real) {
     if (!['/api/tags', '/api/chat', '/api/embed'].includes(route)) return res.writeHead(404).end()
     if (route !== '/api/tags') calls[route.slice(5)]++
     if (real) {
-      const upstream = request('http://127.0.0.1:11434' + route, {
+      const upstream = request((control.base ?? 'http://127.0.0.1:11434') + route, {
         method: req.method, headers: { 'content-type': 'application/json' }
       }, reply => {
         res.writeHead(reply.statusCode, reply.headers)
