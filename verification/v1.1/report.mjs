@@ -9,9 +9,12 @@ const [warm,reuse,cold]=process.argv.slice(2)
 const file=name=>resolve(folder,name)
 const reviewFile=file('review.json')
 const ratings=existsSync(reviewFile) ? JSON.parse(readFileSync(reviewFile,'utf8')) : {}
+const env=name=>JSON.parse(readFileSync(file('evidence/'+name+'.jsonl'),'utf8').split('\n')[0])
+const machine=env('warm-'+warm)
+const current=[warm,reuse,cold].join('/')==='rel042dcf7ea4e67a/rel040b9ca967f626/rel04457fb7bfd1a2'
 const reviews={}, lines=['# REL-04 真实模型基线','',
   '[离线人工复核页](review.html) · [标注与资料](../../../verification/v1.1/samples.mjs) · [复跑入口](../../../verification/v1.1/README.md)','',
-  '本地实测采用 Mac14,2、16 GiB、交流供电，bge-m3 与 qwen3.5:4b，单并发、Top K 6、最低分 0.35、语义阈值 0.96。每组链接旁的提交号为执行时工作树 HEAD。本轮使用同一套启用 V10 的应用与网关包（运行时代码 22fc1b4），不含随后增加的心跳缺口和回退开关。','',
+  '本地实测采用 '+machine.model+'、'+machine.memory/2**30+' GiB，'+machine.models.map(m=>m[0]).join(' 与 ')+'，并发 '+machine.concurrency+'、Top K '+machine.k+'、最低分 '+machine.minScore+'、语义阈值 '+machine.threshold+'。每组链接旁的提交号为执行时工作树 HEAD。'+(current?'本轮使用同一套启用 V10 的应用与网关包（运行时代码 22fc1b4），不含随后增加的心跳缺口和回退开关。':''),'',
   '题集共 36 个不同问题，重复三轮。Hit@6 按标注章节计算，不能据此推断回答准确率。仅 9 章合成资料，本结果不代表真实知识库和并发容量。','',
   '按题号固定顺序执行。只有正常组的目标轮计入召回和拒答，预热与前置对话单列在原始明细中。复用组按实际调用与命中计数分类。毫秒计时从发起请求至首个非空增量和 done。','']
 function ratio(n,d) {
@@ -46,6 +49,9 @@ function report(group,name) {
   assert.equal(meta.group,group)
   assert.equal(meta.snapshot,snapshot)
   assert.equal(meta.run,name)
+  for (const key of ['models','model','memory','ollama','temperature','think','maxTokens','k','minScore','threshold','concurrency','diagnostics'])
+    assert.deepEqual(meta[key],machine[key],key)
+  assert.equal(meta.cache,group==='reuse')
   const rows=all.filter(r=>r.type==='result' && r.round>0)
   const n={warm:36,reuse:30,cold:1}[group]
   assert.equal(rows.length,3*n)
