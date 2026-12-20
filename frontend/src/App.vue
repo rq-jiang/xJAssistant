@@ -1,4 +1,5 @@
 <script setup>
+import Diagnostics from './Diagnostics.vue'
 import { computed, nextTick, onMounted, ref } from 'vue'
 
 const props = defineProps({ initialNotice: { type: String, default: '' } })
@@ -10,10 +11,10 @@ const currentSession = ref(null)
 const historyOpen = ref(false)
 const token = ref(sessionStorage.getItem('support-chat-token') || '')
 const userRole = ref(sessionStorage.getItem('support-chat-role') || '')
-const view = ref(location.pathname === '/knowledge' ? 'knowledge' : 'chat')
+const view = ref(['/knowledge','/diagnostics'].includes(location.pathname) ? location.pathname.slice(1) : 'chat')
 const authMode = ref('login')
 const authForm = ref({ username: '', password: '' })
-const authenticated = computed(() => Boolean(token.value) && (view.value !== 'knowledge' || userRole.value === 'ADMIN'))
+const authenticated = computed(() => Boolean(token.value) && (view.value === 'chat' || userRole.value === 'ADMIN'))
 const draft = ref('')
 const busy = ref(false)
 const streamingResponse = ref(false)
@@ -43,7 +44,7 @@ function documentStatusLabel(doc) {
 
 function setView(next) {
   view.value = next
-  history.replaceState({}, '', next === 'knowledge' ? '/knowledge' : '/')
+  history.replaceState({}, '', next === 'chat' ? '/' : '/' + next)
   error.value = ''
   if (token.value && next === 'knowledge' && userRole.value === 'ADMIN') loadKnowledgeBases()
 }
@@ -136,13 +137,14 @@ async function authenticate() {
   try {
     const result = await api(`/api/auth/${authMode.value}`, { method: 'POST', body: JSON.stringify(authForm.value) })
     authForm.value = { username: '', password: '' }
-    if (view.value === 'knowledge' && result.role !== 'ADMIN') {
-      throw new Error('该账户没有知识库管理员权限，请使用管理员账户登录。')
+    if (view.value !== 'chat' && result.role !== 'ADMIN') {
+      throw new Error('该账户没有管理员权限，请使用管理员账户登录。')
     }
     token.value = result.accessToken
     userRole.value = result.role
     sessionStorage.setItem('support-chat-token', token.value)
     sessionStorage.setItem('support-chat-role', userRole.value)
+    if (view.value === 'diagnostics') return
     if (view.value === 'knowledge') await loadKnowledgeBases()
     else {
       sessions.value = await api('/api/sessions')
@@ -418,7 +420,7 @@ function handleKeydown(event) {
 }
 
 onMounted(async () => {
-  if (!token.value) return
+  if (!token.value || view.value === 'diagnostics') return
   if (view.value === 'knowledge') {
     if (userRole.value !== 'ADMIN') { logout(); return }
     try { await loadKnowledgeBases() } catch (e) { logout(e.message) }
@@ -438,19 +440,20 @@ onMounted(async () => {
 
 <template>
   <main class="workspace">
-    <section v-if="!token || (view === 'knowledge' && userRole !== 'ADMIN')" class="auth-screen">
+    <section v-if="!token || (view !== 'chat' && userRole !== 'ADMIN')" class="auth-screen">
       <form class="auth-card" @submit.prevent="authenticate">
-        <div class="auth-brand"><span class="brand-mark">{{ view === 'knowledge' ? 'K' : 'C' }}</span><span>{{ view === 'knowledge' ? '企业知识管理' : '专属企业服务' }}</span></div>
-        <h1>{{ view === 'knowledge' ? '管理员登录' : (authMode === 'login' ? '欢迎回来' : '创建服务账户') }}</h1>
-        <p class="auth-subtitle">{{ view === 'knowledge' ? '仅管理员账户可进入知识库管理' : (authMode === 'login' ? '登录后继续您的服务咨询' : '注册后即可开始咨询') }}</p>
+        <div class="auth-brand"><span class="brand-mark">{{ view !== 'chat' ? 'K' : 'C' }}</span><span>{{ view !== 'chat' ? '企业管理' : '专属企业服务' }}</span></div>
+        <h1>{{ view !== 'chat' ? '管理员登录' : (authMode === 'login' ? '欢迎回来' : '创建服务账户') }}</h1>
+        <p class="auth-subtitle">{{ view !== 'chat' ? '仅管理员账户可进入管理页面' : (authMode === 'login' ? '登录后继续您的服务咨询' : '注册后即可开始咨询') }}</p>
         <label>用户名<input v-model="authForm.username" autocomplete="username" minlength="3" maxlength="80" required /></label>
         <label>密码<input v-model="authForm.password" :autocomplete="authMode === 'login' ? 'current-password' : 'new-password'" type="password" minlength="8" maxlength="128" required /></label>
         <div v-if="error" class="error-message" role="alert">{{ error }}</div>
-        <button class="auth-submit" type="submit">{{ view === 'knowledge' || authMode === 'login' ? '登录' : '注册并登录' }}</button>
-        <button v-if="view !== 'knowledge'" class="auth-toggle" type="button" @click="authMode = authMode === 'login' ? 'register' : 'login'; error = ''">{{ authMode === 'login' ? '还没有账户？创建账户' : '已有账户？返回登录' }}</button>
-        <button v-if="view === 'knowledge'" class="auth-toggle" type="button" @click="setView('chat')">返回客服问答</button>
+        <button class="auth-submit" type="submit">{{ view !== 'chat' || authMode === 'login' ? '登录' : '注册并登录' }}</button>
+        <button v-if="view === 'chat'" class="auth-toggle" type="button" @click="authMode = authMode === 'login' ? 'register' : 'login'; error = ''">{{ authMode === 'login' ? '还没有账户？创建账户' : '已有账户？返回登录' }}</button>
+        <button v-if="view !== 'chat'" class="auth-toggle" type="button" @click="setView('chat')">返回客服问答</button>
       </form>
     </section>
+    <Diagnostics v-else-if="view === 'diagnostics'" :api="api" @back="setView('chat')" @logout="logout()" />
     <template v-else-if="view === 'knowledge'">
       <header class="topbar"><div class="conversation-name"><span class="brand-mark">K</span><span>知识库管理</span><span class="admin-badge">管理员</span></div><div class="topbar-actions"><button class="new-conversation" @click="setView('chat')">客服问答</button><button class="logout-button" @click="logout()">退出</button></div></header>
       <section class="knowledge-page">
@@ -477,6 +480,7 @@ onMounted(async () => {
         <div v-if="!sessions.length" class="history-empty">还没有历史会话</div>
       </nav>
       <div class="history-sidebar-footer">
+        <button v-if="userRole === 'ADMIN'" type="button" :disabled="busy" @click="setView('diagnostics'); historyOpen = false">异常管理</button>
         <button v-if="userRole === 'ADMIN'" type="button" :disabled="busy" @click="setView('knowledge'); historyOpen = false">知识库管理</button>
         <button type="button" :disabled="busy" @click="logout()">退出登录</button>
       </div>
