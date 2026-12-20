@@ -10,4 +10,4 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: verify
       RABBITMQ_DEFAULT_PASS: ${VERIFY_PASSWORD:?}
-    ports: ["127.0.0.1::5672"]
+    ports: ["127.0.0.1::5672", "127.0.0.1::15672"]

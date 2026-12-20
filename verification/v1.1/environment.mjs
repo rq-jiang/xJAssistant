@@ -50,6 +50,7 @@ function modelProxy(real) {
       if (control.fault === route + ':504') return res.writeHead(504).end('{}')
       if (route === '/api/embed') {
         const { model, input } = JSON.parse(body)
+        if (control.failBatch?.(input)) return res.writeHead(504).end('{}')
         return res.end(JSON.stringify({ model, embeddings: input.map(() => [1, ...Array(1023).fill(0)]) }))
       }
       res.setHeader('Content-Type', 'application/x-ndjson')
@@ -67,10 +68,11 @@ function modelProxy(real) {
   return { server, calls, control, resume: gate.resolve }
 }
 
-export async function isolated(mode, test) {
+export async function isolated(mode, test, { cache = true, suite = "rel01" } = {}) {
   assert.ok(['fixed', 'real'].includes(mode))
   assert.ok(process.env.JAVA_HOME, '请设置 JAVA_HOME 指向 JDK 21')
-  const run = 'rel01' + randomBytes(6).toString('hex')
+  assert.match(suite,/^rel0[1-5]$/)
+  const run = suite + randomBytes(6).toString('hex')
   const password = randomBytes(16).toString('hex')
   const dir = mkdtempSync(resolve(tmpdir(), run))
   const proxy = modelProxy(mode === 'real')
@@ -127,7 +129,7 @@ export async function isolated(mode, test) {
     await once(proxy.server,'listening')
     const jar = 'target/enterprise-support-chat-0.1.0.jar'
     const settings = {
-      PORT:'0', DATABASE_URL:'jdbc:postgresql://' + host + ':' + db + '/verify',
+      PORT:'0', RAG_CACHE_ENABLED:String(cache), DATABASE_URL:'jdbc:postgresql://' + host + ':' + db + '/verify',
       DATABASE_USERNAME:'verify', DATABASE_PASSWORD:password, RABBITMQ_HOST:host, RABBITMQ_PORT:mq,
       RABBITMQ_USERNAME:'verify', RABBITMQ_PASSWORD:password, APP_ADMIN_USERNAME:'verifyadmin',
       APP_ADMIN_PASSWORD:password, APP_KNOWLEDGE_STORAGE_LOCALROOT:resolve(dir,'objects'),
@@ -147,7 +149,20 @@ export async function isolated(mode, test) {
         GATEWAY_PORT:'0', CHAT_API_URL:issuer
       })
     }
-    await test({ gateway, password, sql, proxy, mode, shortGateway })
+    const broker = async (path, data) => {
+      const response = await fetch(url(port('mq',15672)) + '/api/' + path, {
+        method:data ? 'POST' : 'GET', signal:AbortSignal.timeout(10000),
+        headers:{ Authorization:'Basic ' + Buffer.from('verify:' + password).toString('base64'),
+          'Content-Type':'application/json' }, body:JSON.stringify(data)
+      })
+      assert.ok(response.ok,'RabbitMQ ' + response.status)
+      return response.json()
+    }
+    const rabbit = action => {
+      assert.ok(['stop_app','start_app'].includes(action))
+      compose('exec','-T','mq','rabbitmqctl',action)
+    }
+    await test({ gateway, password, sql, proxy, mode, shortGateway, broker, rabbit })
   } finally {
     proxy.resume()
     for (const child of children.reverse()) {

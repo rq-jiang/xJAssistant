@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { until } from './environment.mjs'
 
-export async function prepare({ gateway, password, sql }) {
+export async function clients({ gateway, password }) {
   async function api(path, token, data, status = 200) {
     const form = data instanceof FormData
     const response = await fetch(gateway + '/api' + path, {
@@ -20,6 +20,34 @@ export async function prepare({ gateway, password, sql }) {
   const base = '/admin/knowledge-bases'
   const kb = await api(base,admin,{ name:'测试制度' },201)
   const docs = base + '/' + kb.id + '/documents'
+  const upload = (text, docId) => {
+    const form = new FormData()
+    form.append('file',new Blob([text],{type:'text/markdown'}),'policy.md')
+    return api(docId ? docs + '/' + docId + '/versions' : docs,admin,form,202)
+  }
+  const jobPath = id => '/admin/knowledge-ingestion-jobs/' + id
+  const status = job => api(jobPath(job.id),admin)
+  async function wait(job, expected = 'SUCCEEDED') {
+    let result
+    await until(async () => {
+      result = await status(job)
+      return ['FAILED','SUCCEEDED'].includes(result.status)
+    },300000)
+    assert.equal(result.status,expected)
+    return result
+  }
+  const publish = (id,job,who = admin,code = 204) =>
+    api(docs + '/' + id + '/versions/' + job.documentVersionId + '/publish',who,{},code)
+  const ask = async (content,session) => {
+    session ??= await api('/sessions',user,{},201)
+    return api('/sessions/' + session.id + '/messages',user,{content})
+  }
+  return { api, admin, user, other, docs, upload, status, jobPath, wait, publish, ask }
+}
+
+export async function prepare(env) {
+  const { sql } = env
+  const { api, admin, user, other, docs } = await clients(env)
   const file = new FormData()
   file.append('file',new Blob(['# 差旅报销\n\n差旅报销需要提交发票和审批单。'], { type:'text/markdown' }), 'travel.md')
   const job = await api(docs,admin,file,202)
