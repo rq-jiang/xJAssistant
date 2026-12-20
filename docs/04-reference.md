@@ -107,3 +107,27 @@ data: {"code":"GENERATION_TIMEOUT","message":"回答生成超时，请稍后重�
 | 发件箱 | published_at 为空且到期 → 领取租约 → 确认写时间 | 失败记 last_error 与下次投递时间。消息投递次数与业务执行次数独立 |
 
 V1 创建用户与聊天表，V2 引入 vector 和知识表，V3 增加角色，V4 增加发件箱，V5 增加任务租约。V6 将已有数据归入配置的单一租户并增加发布索引。V7 保存引用，V8 增加租户修订号、问答缓存及其 HNSW 索引，V9 给用户消息增加可空失败码。已有部署应追加迁移，避免修改已执行脚本。
+
+<a id="rel05-api"></a>
+
+## v1.1-CR-01 异常管理接口与数据草案（未实现）
+
+[REL-05 设计](versions/v1.1/design.md#REL-05)拟新增只读接口，前缀 `/api/admin/diagnostics`。租户从登录身份取得，拒绝客户端指定租户。匿名 401、非管理员 403、记录不存在或不属本租户 404。参数或游标无效 400。依赖失败返回既有错误体，不以空结果表示失败。
+
+| GET 路径 | 参数 | 成功响应 |
+|---|---|---|
+| /events | from、to、userId、code、traceId、jobId、source、cursor、limit | items、nextCursor。按发生时间和 occurrenceId 双降序 |
+| /events/{occurrenceId} | UUID | 单条事件、parentJobId 及同租户关联查询条件 |
+| /summary | 与事件列表相同的筛选条件，不分页 | total、按来源和错误码分组的 counts、coverage（OK、PARTIAL、UNKNOWN）、asOf |
+| /alerts | status（默认 ACTIVE，可选 RESOLVED）、cursor、limit | items、nextCursor，按触发时间和告警 ID 双降序 |
+
+时间采用 UTC ISO 8601 左闭右开，默认最近 24 小时，最长 30 天。标识精确匹配，traceId 为 32 位十六进制。每页默认 30、最大 100，游标绑定租户、固定时间范围、筛选与末行排序键。列表与统计使用相同条件，恢复事件单列，不纳入故障数。
+
+V10 建议结构如下。接口字段采用驼峰命名，不返回 tenant_id、原始异常文本或堆栈。
+
+| 表 | 字段与约束 |
+|---|---|
+| knowledge_ingestion_job | 新增可空 origin_trace_id、parent_job_id，存创建请求和手工重试来源 |
+| diagnostic_event | occurrence_id UUID 主键、tenant_id、occurred_at、source、stage、level、code、retryable、summary。可空 user_id、trace_id、session_id、job_id、event_id、attempt。event_id 指 Outbox 事件。租户加时间及主键建分页索引，租户加追踪号、任务号分别建索引 |
+| diagnostic_alert | id、tenant_id、source、code、status、window_count、opened_at、updated_at、resolved_at。活动行按租户、来源、错误码部分唯一 |
+| diagnostic_coverage | id、instance_id、started_at、ended_at、state、dropped_count。仅内部使用，对外只给覆盖状态，不公开实例及其他租户数量 |
