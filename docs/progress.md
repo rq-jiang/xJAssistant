@@ -4,11 +4,11 @@
 
 ## 当前交接
 
-- **最后核验点**　`061af82`，v1.1-CR-01 第二轮评审稿。业务基线仍为 `4ec3a78`，v1.0 验收记录 `4469124`。下次从核验点向后检查，含后续台账提交。
-- **当前状态**　2026-12-21 已纳入异常管理，继续 v1.1 [需求评审](versions/v1.1/requirements.md)，已有[概要设计评审稿](versions/v1.1/design.md)，未定稿、未编码、未执行本版用例。
+- **最后核验点**　`455e6f2`，v1.1 需求与设计定稿。业务基线仍为 `4ec3a78`，v1.0 验收记录 `4469124`。下次从核验点向后检查，含后续台账提交。
+- **当前状态**　2026-12-21 用户确认 [需求](versions/v1.1/requirements.md) 与 [概要设计](versions/v1.1/design.md) `455e6f2`，含 CR-01。进入开发，尚无本版验收。
 - **上一版**　2026-12-20 v1.0 [本地基线复验通过](versions/v1.0/retest.md)，尚未发布。18 项中 11 项实测通过，7 项结合故障或延迟注入通过。[复验摘录](versions/v1.0/retest-evidence.txt)与[首轮失败记录](versions/v1.0/verification.md)分开保存。
 - **后续观察**　小数点后换行可能影响金额理解，两个实例并发初始化同一管理员会触发唯一约束，窄屏管理页需经问答侧栏退出。见[复验报告末节](versions/v1.0/retest.md)。三项均未变更现有约定。
-- **下一项**　2026-12-21 已复跑已有后端 23 项、前端 1 项，网关只确认构建。待评审日志保留期、采集范围、站内告警、工期及隔离环境、真实模型与故障注入边界、36 题各 3 轮及人工判分建议。定稿并登记后，从 [REL-01](versions/v1.1/design.md#REL-01) 的独立环境与正常会话闭环开始。
+- **下一项**　REL-01 先建隔离环境，跑 01-A 受控与真实模型两组。
 
 <a id="tracking"></a>
 
@@ -34,7 +34,7 @@
 | 版本与需求 | 状态 | 概要设计依据 | 实现与验收 |
 |---|---|---|---|
 | [v1.0](02-requirements.md) | 已验收，未发布 | [03 概要设计](03-design.md)，`d6df54d`、`67576e9` | [首轮](versions/v1.0/verification.md) → [复验通过](versions/v1.0/retest.md) |
-| [v1.1](versions/v1.1/requirements.md) | 需求草案，评审中 | [概要设计第二稿](versions/v1.1/design.md) `061af82` | REL-01～05 已按场景梳理，尚无实现和验收记录 |
+| [v1.1](versions/v1.1/requirements.md) | 需求定稿 | [概要设计定稿](versions/v1.1/design.md) `455e6f2` | REL-01～05 已按场景梳理，尚无实现和验收记录 |
 | [v1.2](versions/v1.2/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
 | [v1.3](versions/v1.3/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
 | [v1.4](versions/v1.4/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
@@ -84,8 +84,8 @@ git show --stat 127d60f
 | v1.0 / R01 | 复验通过 | `67576e9` [设计](03-design.md#R01) | 后端 `27379f5` | [金额与两级缓存对照](versions/v1.0/retest.md) | 切换前关闭旧实例缓存 |
 | v1.0 / K04 | 复验通过 | `67576e9` [设计](03-design.md#K04) | 后端 `4ec3a78` | [纯图与同名正文对照](versions/v1.0/retest.md) | 发布前核查历史资料 |
 | v1.0 / 18 项 | 本地已验收 | `67576e9` [需求](02-requirements.md) 与 [设计](03-design.md) | `127d60f` 基线及以上三项 | [命令和逐项结果](versions/v1.0/retest.md) · [实测输出](versions/v1.0/retest-evidence.txt) | 2026-12-20 通过，未发布 |
-| v1.1 / REL-01～04 | 评审中 | `3554208` [需求](versions/v1.1/requirements.md)，`eb802ec` [设计](versions/v1.1/design.md)，待定稿 | 不涉及 | `git diff --check`，本地 Python 核对 4 对锚点、18 个场景和相对链接。[预检](versions/v1.1/preflight.md) `efa638e` 已复跑已有测试，未执行本版业务验收 | 核定样本与测量条件，再登记可执行设计 |
-| v1.1 / REL-05 | 范围已确认，方案待审 | `061af82` [七项验收](versions/v1.1/requirements.md#REL-05)与[设计](versions/v1.1/design.md#REL-05) | 未编码 | git diff --check 与本地 Python 核对链接、需求锚点、18 个原场景、7 个新增编号和工时加总。未执行新增用例 | 评审第二稿 |
+| v1.1 / REL-01～04 | 已定稿 | `3554208` [需求](versions/v1.1/requirements.md)，`eb802ec` [设计](versions/v1.1/design.md) | 不涉及 | `git diff --check`，本地 Python 核对 4 对锚点、18 个场景和相对链接。[预检](versions/v1.1/preflight.md) `efa638e` 已复跑已有测试，未执行本版业务验收 | 按定稿实施 |
+| v1.1 / REL-05 | 已定稿 | `061af82` [七项验收](versions/v1.1/requirements.md#REL-05)与[设计](versions/v1.1/design.md#REL-05) | 未编码 | git diff --check 与本地 Python 核对链接、需求锚点、18 个原场景、7 个新增编号和工时加总。未执行新增用例 | 按定稿实施 |
 
 <a id="changes"></a>
 
@@ -93,7 +93,7 @@ git show --stat 127d60f
 
 ### v1.1-CR-01　异常管理纳入本版
 
-2026-12-21 用户确认扩大范围，先更新文档和估算供复审。原稿仅增加测试与评测。任务重试会清空最近错误，网关本地故障也可能没有后端记录。单靠文件难以按租户查询历史，建议采用脱敏滚动文件、独立事件表和站内告警。[需求与设计](versions/v1.1/design.md#REL-05)、[接口](04-reference.md#rel05-api)、[手册](05-operations.md#rel05-ops)见 `061af82`。技术参数未批准，暂停编码。
+2026-12-21 用户确认扩大范围，先更新文档和估算供复审。原稿仅增加测试与评测。任务重试会清空最近错误，网关本地故障也可能没有后端记录。单靠文件难以按租户查询历史，建议采用脱敏滚动文件、独立事件表和站内告警。[需求与设计](versions/v1.1/design.md#REL-05)、[接口](04-reference.md#rel05-api)、[手册](05-operations.md#rel05-ops)见 `061af82`。2026-12-21 用户确认整版方案并授权开发，执行依据 `455e6f2`。
 
 保留路线图原排期。从 2026-12-28 起每周 12 小时，v1.1 由 3 周调整为 7 周，目标从 2027-01-17 移至 2027-02-14。后续串行且投入不变时各顺延 4 周，总验收从 2027-07-04 移至 2027-08-01。原外部依赖核对日仍可提前准备。评审等待和额外联调延期另计。
 
