@@ -9,8 +9,10 @@ const labels = { occurrenceId:'事件 ID',occurredAt:'发生时间',level:'级�
   parentJobId:'原任务 ID',eventId:'投递事件 ID',attempt:'尝试次数' }
 const filters = reactive({})
 const items = ref([]), alerts = ref([]), summary = ref(null), detail = ref(null)
+const alertError = ref('')
 const error = ref(''), busy = ref(false), notice = ref(''), cursor = ref(null)
 const seen = new Set()
+let alertGeneration = 0
 let generation = 0, selection = 0, timer, applied = ''
 const get = path => props.api('/api/admin/diagnostics/' + path)
 const time = value => new Date(value).toLocaleString('zh-CN',{hour12:false})
@@ -62,6 +64,7 @@ function related(id) {
   search()
 }
 async function refreshAlerts() {
+  const current = ++alertGeneration
   try {
     const result = []
     let next
@@ -70,18 +73,20 @@ async function refreshAlerts() {
       result.push(...page.items)
       next = page.nextCursor
     } while (next)
+    if (alertGeneration !== current) return
+    alertError.value = ''
     alerts.value = result
     const fresh = result.filter(item => !seen.has(item.id))
     notice.value = fresh.length ? '新增 '+fresh.length+' 条告警' : ''
     fresh.forEach(item => seen.add(item.id))
-  } catch { notice.value = '无法刷新告警，请稍后重试' }
+  } catch { if (alertGeneration === current) alertError.value = '无法刷新告警，请稍后重试' }
 }
 onMounted(() => {
   search()
   refreshAlerts()
   timer = setInterval(refreshAlerts,60000)
 })
-onUnmounted(() => { generation++; selection++; clearInterval(timer) })
+onUnmounted(() => { generation++; selection++; alertGeneration++; clearInterval(timer) })
 </script>
 
 <template>
@@ -92,8 +97,9 @@ onUnmounted(() => { generation++; selection++; clearInterval(timer) })
   <section class="diagnostics">
     <div class="heading"><h1>服务异常</h1><button @click="refreshAlerts(); search()">刷新</button></div>
     <article>
-      <strong>活动告警 · {{ alerts.length }}</strong> <span role="status">{{ notice }}</span>
-      <p v-for="a in alerts" :key="a.id" class="warning">{{ a.source }} · {{ a.code }}　近 5 分钟 {{ a.windowCount }} 次　{{ time(a.openedAt) }} 触发</p>
+      <strong v-if="alertError" class="warning">{{ alertError }}</strong>
+      <strong v-else>活动告警 · {{ alerts.length }}</strong> <span role="status">{{ notice }}</span>
+      <p v-for="a in alertError ? [] : alerts" :key="a.id" class="warning">{{ a.source }} · {{ a.code }}　近 5 分钟 {{ a.windowCount }} 次　{{ time(a.openedAt) }} 触发</p>
     </article>
     <form @submit.prevent="search()">
       <label v-for="(label,key) in fields" :key="key">{{ label }}

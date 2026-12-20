@@ -11,7 +11,9 @@ const currentSession = ref(null)
 const historyOpen = ref(false)
 const token = ref(sessionStorage.getItem('support-chat-token') || '')
 const userRole = ref(sessionStorage.getItem('support-chat-role') || '')
-const view = ref(['/knowledge','/diagnostics'].includes(location.pathname) ? location.pathname.slice(1) : 'chat')
+const diagnosticsEnabled = import.meta.env.VITE_DIAGNOSTICS_ENABLED !== 'false'
+const view = ref(location.pathname === '/knowledge' ? 'knowledge' :
+  diagnosticsEnabled && location.pathname === '/diagnostics' ? 'diagnostics' : 'chat')
 const authMode = ref('login')
 const authForm = ref({ username: '', password: '' })
 const authenticated = computed(() => Boolean(token.value) && (view.value === 'chat' || userRole.value === 'ADMIN'))
@@ -480,7 +482,7 @@ onMounted(async () => {
         <div v-if="!sessions.length" class="history-empty">还没有历史会话</div>
       </nav>
       <div class="history-sidebar-footer">
-        <button v-if="userRole === 'ADMIN'" type="button" :disabled="busy" @click="setView('diagnostics'); historyOpen = false">异常管理</button>
+        <button v-if="diagnosticsEnabled && userRole === 'ADMIN'" type="button" :disabled="busy" @click="setView('diagnostics'); historyOpen = false">异常管理</button>
         <button v-if="userRole === 'ADMIN'" type="button" :disabled="busy" @click="setView('knowledge'); historyOpen = false">知识库管理</button>
         <button type="button" :disabled="busy" @click="logout()">退出登录</button>
       </div>
