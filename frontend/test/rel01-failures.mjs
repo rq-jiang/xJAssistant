@@ -84,6 +84,16 @@ async function run(env, caseId) {
     })
     control.fault = fault
     if (expiry) await delay(Math.max(0,(expiry + 62)*1000 - Date.now()))
+    // Vue cancels its reader on SSE error. Capture a separate UTF-8 copy before
+    // Chrome discards the body. The original stream still reaches Vue immediately.
+    if (fault === 'truncate' || fault.endsWith(':504')) await page.evaluate(() => {
+      const original = window.fetch
+      window.fetch = async (...args) => {
+        const response = await original(...args)
+        if (response.url.endsWith('/messages/stream')) window.errorStream = response.clone().text()
+        return response
+      }
+    })
     // Only 01-E buffers the upstream response. Never clone the cancel case.
     if (fault === 'drop') await page.route(stream,async route => {
       const upstream = await route.fetch()
@@ -150,7 +160,7 @@ async function run(env, caseId) {
         assert.equal(db.at(-1).role,'user')
         assert.equal(db.at(-1).failureCode,code)
         if (fault !== 'pause') {
-          const body = await res.text()
+          const body = await page.evaluate(() => window.errorStream)
           const error = JSON.parse(body.match(/event:error\s+data:(.*)/)[1])
           assert.equal(error.code,code)
           assert.equal(error.traceId,trace)
