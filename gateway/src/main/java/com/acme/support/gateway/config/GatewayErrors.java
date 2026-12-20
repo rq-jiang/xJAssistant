@@ -26,17 +26,17 @@ public class GatewayErrors implements WebFilter {
         });
         var traced=exchange.mutate().request(req -> req.headers(h -> h.set("X-Trace-Id",id))).build();
         return chain.filter(traced).onErrorResume(ex -> {
-            if (exchange.getResponse().isCommitted()) return Mono.error(ex);
+            if (exchange.getResponse().isCommitted()) {
+                LoggerFactory.getLogger("diagnostics").info("trace={} source=GATEWAY stage=TRANSPORT code=DISCONNECTED",id);
+                return Mono.error(ex);
+            }
             int status=ex instanceof ResponseStatusException http ? http.getStatusCode().value() : 502;
-            LoggerFactory.getLogger(getClass()).warn("traceId={} gateway status={}",id,status,ex);
             return reject(traced,status);
         });
     }
 
     Mono<Void> reject(ServerWebExchange exchange,int status) {
         var response=exchange.getResponse();
-        if (status==401 || status==403)
-            LoggerFactory.getLogger(getClass()).info("traceId={} auth status={}",exchange.getRequest().getHeaders().getFirst("X-Trace-Id"),status);
         response.setRawStatusCode(status);
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
         if (status==401) response.getHeaders().set("WWW-Authenticate","Bearer");
@@ -46,6 +46,10 @@ public class GatewayErrors implements WebFilter {
             case 504 -> "GATEWAY_TIMEOUT";
             default -> status>=500 ? "GATEWAY_UNAVAILABLE" : "INVALID_REQUEST";
         };
+        String trace=exchange.getRequest().getHeaders().getFirst("X-Trace-Id");
+        LoggerFactory.getLogger("diagnostics").atLevel(status>=500 ? org.slf4j.event.Level.ERROR : org.slf4j.event.Level.INFO)
+                .log("trace={} source=GATEWAY stage=ROUTE code={} status={} retryable={}",
+                        trace!=null && trace.matches("[0-9a-f]{32}") ? trace:null,code,status,status>=500);
         String message=switch(status) {
             case 401 -> "登录已过期，请重新登录。";
             case 403 -> "没有权限执行此操作。";
