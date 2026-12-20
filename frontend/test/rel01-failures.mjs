@@ -59,7 +59,10 @@ async function run(env, caseId) {
       expiry = JSON.parse(Buffer.from(token.split('.')[1],'base64url')).exp
       assert.ok(Number.isFinite(expiry))
     }
-    await page.evaluate(t => sessionStorage.setItem('support-chat-token',t),token)
+    await page.evaluate(t => {
+      sessionStorage.setItem('support-chat-token',t)
+      sessionStorage.setItem('support-chat-role','USER')
+    },token)
     await reload()
     const send = async text => {
       await input.fill(text)
@@ -106,7 +109,10 @@ async function run(env, caseId) {
       for (const field of ['[autocomplete=username]','[type=password]']) assert.equal(await page.inputValue(field),'')
       assert.match(await page.innerText('[role=alert]'),/会话已过期，请重新登录/)
       assert.ok((await page.innerText('[role=alert]')).includes(trace))
-      assert.equal(await page.evaluate(() => Object.keys(sessionStorage).some(k => k.startsWith('support-chat-'))),false)
+      // A02 and C01 explicitly allow the active ID as a candidate for the next login.
+      assert.deepEqual(await page.evaluate(() => Object.keys(sessionStorage)
+        .filter(k => k.startsWith('support-chat-') && k !== 'support-chat-active-session-id')),[])
+      assert.equal(await page.locator('.message-body,textarea').count(),0)
       const fresh = await login(gateway,password)
       const check = await fetch(gateway + '/api' + path,{ headers:{ Authorization:'Bearer ' + fresh.accessToken } })
       assert.equal(check.status,200)
