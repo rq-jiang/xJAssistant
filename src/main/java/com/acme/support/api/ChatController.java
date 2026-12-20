@@ -1,5 +1,6 @@
 package com.acme.support.api;
 
+import com.acme.support.diagnostics.Diagnostics;
 import com.acme.support.application.ChatService;
 import com.acme.support.application.Failure;
 import org.slf4j.MDC;
@@ -31,6 +32,8 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api")
 public class ChatController {
+    @org.springframework.beans.factory.annotation.Autowired
+    private Diagnostics diagnostics;
     private static final Logger log=LoggerFactory.getLogger(ChatController.class);
     private final ChatService service;
     private final ThreadPoolTaskExecutor chatStreamExecutor;
@@ -55,6 +58,7 @@ public class ChatController {
         SseEmitter emitter=new SseEmitter(420_000L);
         String trace=MDC.get("traceId");
         AtomicBoolean ended=new AtomicBoolean();
+        var context=Diagnostics.Context.request(tenantId,ownerId,id);
         FutureTask<Void> task=new FutureTask<>(() -> {
             try (var ignored=MDC.putCloseable("traceId",trace)) {
                 ChatSession session=service.stream(id, ownerId, tenantId, content, token -> {
@@ -74,13 +78,18 @@ public class ChatController {
                 }
             } catch (Exception ex) {
                 Failure failure=Failure.classify(ex);
-                log.warn("traceId={} session={} code={}",trace,id,failure.code(),ex);
-                if (ended.compareAndSet(false,true)) finishError(emitter,failure,trace);
+                if (ended.compareAndSet(false,true)) {
+                    diagnostics.failure(context,"STREAM",failure);
+                    finishError(emitter,failure,trace);
+                }
             }
             return null;
         });
         Runnable cancel=() -> {
-            if (ended.compareAndSet(false,true)) task.cancel(true);
+            if (ended.compareAndSet(false,true)) {
+                task.cancel(true);
+                diagnostics.record(context,"STREAM","TRANSPORT","INFO","CHAT_CANCELLED",true);
+            }
         };
         var pulse=heartbeat.scheduleAtFixedRate(() -> {
             if (ended.get()) return;
@@ -98,7 +107,7 @@ public class ChatController {
         emitter.onTimeout(() -> {
             if (ended.compareAndSet(false,true)) {
                 task.cancel(true);
-                log.warn("traceId={} code=CHAT_TIMEOUT",trace);
+                diagnostics.record(context,"STREAM","STREAM","ERROR","CHAT_TIMEOUT",true);
                 finishError(emitter,new Failure(504,"CHAT_TIMEOUT","回答超时，请重试。",true),trace);
             }
         });

@@ -136,7 +136,7 @@ export async function isolated(mode, test, { cache = true, suite = "rel01" } = {
       OLLAMA_BASE_URL:url(proxy.server.address().port)
     }
     const app = await start('app',jar,settings)
-    assert.equal(sql('select count(*) from flyway_schema_history where success'), '9')
+    assert.equal(sql('select count(*) from flyway_schema_history where success'), '10')
     await until(() => readFileSync(resolve(dir,'app.log'),'utf8').includes('ingestion consumer started'))
     const gateway = await start('gateway','gateway/target/support-api-gateway-0.1.0.jar',{
       GATEWAY_PORT:'0', CHAT_API_URL:app

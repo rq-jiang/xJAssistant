@@ -1,5 +1,6 @@
 package com.acme.support.application;
 
+import com.acme.support.diagnostics.Diagnostics;
 import com.acme.support.domain.ChatMessage;
 import com.acme.support.domain.ChatSession;
 import org.springframework.stereotype.Service;
@@ -12,6 +13,8 @@ import java.util.function.Consumer;
 
 @Service
 public class ChatService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private Diagnostics diagnostics;
     private static final String GREETING_REPLY = "你好！我是企业智能客服，请问有什么可以帮您？";
     private static final Set<String> GREETINGS = Set.of(
             "你好", "您好", "你们好", "嗨", "哈喽", "hello", "hi", "hey",
@@ -66,6 +69,8 @@ public class ChatService {
             try {
                 store.markFailed(messageId, code);
             } catch (RuntimeException persistenceError) {
+                diagnostics.record(Diagnostics.Context.request(tenantId,ownerId,id),
+                        "CHAT","PERSIST","ERROR","FAILURE_MARK_FAILED",false);
                 ex.addSuppressed(persistenceError);
             } finally {
                 if (interrupted) Thread.currentThread().interrupt();

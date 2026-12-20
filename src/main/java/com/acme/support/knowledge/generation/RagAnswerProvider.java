@@ -1,5 +1,6 @@
 package com.acme.support.knowledge.generation;
 
+import com.acme.support.diagnostics.Diagnostics;
 import com.acme.support.application.AnswerProvider;
 import com.acme.support.domain.AnswerCitation;
 import com.acme.support.domain.ChatMessage;
@@ -18,6 +19,8 @@ import java.util.regex.Pattern;
 @Component
 @ConditionalOnProperty(name="app.rag.enabled", havingValue="true")
 public class RagAnswerProvider implements AnswerProvider {
+    @org.springframework.beans.factory.annotation.Autowired
+    private Diagnostics diagnostics;
     private static final String NO_EVIDENCE="知识库中暂时没有找到足够可靠的相关资料。请换个问法，或联系人工客服。";
     private static final String PROMPT_VERSION="rag-answer-v1";
     private static final String CACHE_POLICY_VERSION = "numeric-bypass-v1";
@@ -48,13 +51,13 @@ public class RagAnswerProvider implements AnswerProvider {
         this.answerCache=answerCache; this.knowledgeRevisions=knowledgeRevisions;
     }
 
-    private <T> T cache(java.util.function.Supplier<T> operation, T fallback) {
+    private <T> T cache(UUID tenantId,java.util.function.Supplier<T> operation, T fallback) {
         try {
             return operation.get();
         } catch (RuntimeException ex) {
             cacheErrors.increment();
-            org.slf4j.LoggerFactory.getLogger(getClass()).warn("traceId={} cache bypassed",
-                    org.slf4j.MDC.get("traceId"),ex);
+            diagnostics.record(Diagnostics.Context.request(tenantId,null,null),
+                    "CACHE","LOOKUP","WARN","CACHE_BYPASS",true);
             return fallback;
         }
     }
@@ -69,12 +72,12 @@ public class RagAnswerProvider implements AnswerProvider {
         List<ChatMessage> history=conversation.size()>0 ? conversation.subList(0, conversation.size()-1) : List.of();
         boolean cacheable = history.isEmpty() && answerCache.isEnabled()
                 && !NUMERIC_OR_MONEY.matcher(Normalizer.normalize(question, Normalizer.Form.NFKC)).find();
-        long revision=cacheable ? cache(() -> knowledgeRevisions.current(tenantId), -1L) : -1;
+        long revision=cacheable ? cache(tenantId,() -> knowledgeRevisions.current(tenantId), -1L) : -1;
         String fingerprint = revision > 0
                 ? chatModel.cacheFingerprint(CACHE_POLICY_VERSION + "|" + PROMPT_VERSION + SYSTEM_PROMPT + retriever.embeddingModelKey())
                 : null;
         if (revision>0) {
-            var exact=cache(() -> answerCache.findExact(tenantId, question, fingerprint), java.util.Optional.<RagAnswerCache.CachedAnswer>empty());
+            var exact=cache(tenantId,() -> answerCache.findExact(tenantId, question, fingerprint), java.util.Optional.<RagAnswerCache.CachedAnswer>empty());
             if (exact.isPresent()) {
                 RagAnswerCache.CachedAnswer cached=exact.get();
                 onToken.accept(cached.content());
@@ -84,7 +87,7 @@ public class RagAnswerProvider implements AnswerProvider {
 
         float[] queryVector=retriever.embedQuery(question);
         if (revision>0) {
-            var similar=cache(() -> answerCache.findSimilar(tenantId, queryVector, fingerprint), java.util.Optional.<RagAnswerCache.CachedAnswer>empty());
+            var similar=cache(tenantId,() -> answerCache.findSimilar(tenantId, queryVector, fingerprint), java.util.Optional.<RagAnswerCache.CachedAnswer>empty());
             if (similar.isPresent()) {
                 RagAnswerCache.CachedAnswer cached=similar.get();
                 onToken.accept(cached.content());
@@ -118,7 +121,7 @@ public class RagAnswerProvider implements AnswerProvider {
                 new OllamaChatModel.ChatTurn(message.role()==ChatMessage.Role.USER ? "user" : "assistant", message.content())));
         turns.add(new OllamaChatModel.ChatTurn("user", prompt));
         String answer=chatModel.stream(SYSTEM_PROMPT, turns, onToken);
-        if (revision>0) cache(() -> {
+        if (revision>0) cache(tenantId,() -> {
             answerCache.store(tenantId, revision, question, queryVector, fingerprint, answer, citations);
             return true;
         }, false);

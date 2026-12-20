@@ -1,5 +1,6 @@
 package com.acme.support.knowledge.messaging;
 
+import com.acme.support.diagnostics.Diagnostics;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageBuilder;
@@ -23,6 +24,8 @@ import java.util.concurrent.TimeUnit;
 
 @Component
 public class KnowledgeOutboxPublisher {
+    @org.springframework.beans.factory.annotation.Autowired
+    private Diagnostics diagnostics;
     private final JdbcTemplate jdbc;
     private final RabbitTemplate rabbit;
     private final ObjectMapper objectMapper;
@@ -56,16 +59,20 @@ public class KnowledgeOutboxPublisher {
                 SET lease_until = now() + interval '30 seconds', attempt_count = attempt_count + 1
                 FROM candidates
                 WHERE event.event_id = candidates.event_id
-                RETURNING event.event_id, event.job_id, event.event_type, event.created_at
+                RETURNING event.event_id, event.job_id, event.event_type, event.created_at,event.attempt_count,
+                    (select j.origin_trace_id from knowledge_ingestion_job j where j.id=event.job_id) as trace,
+                    (select d.tenant_id from knowledge_ingestion_job j join knowledge_document_version v on j.document_version_id=v.id
+                      join knowledge_document d on d.id=v.document_id where j.id=event.job_id) as tenant
                 """, (rs, row) -> mapEvent(rs));
     }
 
     private OutboxEvent mapEvent(ResultSet rs) throws SQLException {
         return new OutboxEvent(rs.getObject("event_id", UUID.class), rs.getObject("job_id", UUID.class),
-                rs.getString("event_type"), rs.getTimestamp("created_at").toInstant());
+                rs.getString("event_type"), rs.getTimestamp("created_at").toInstant(),rs.getInt("attempt_count"),rs.getString("trace"),rs.getObject("tenant",UUID.class));
     }
 
     private void publish(OutboxEvent event) {
+        var context=new Diagnostics.Context(event.tenant(),null,event.trace(),null,event.jobId(),event.eventId(),event.attempt());
         try {
             byte[] body = objectMapper.writeValueAsBytes(new KnowledgeIngestionRequested(
                     event.eventId(), event.jobId(), event.eventType(), event.createdAt()));
@@ -83,9 +90,10 @@ public class KnowledgeOutboxPublisher {
             if (correlation.getReturned() != null) throw new IllegalStateException("RabbitMQ could not route message to a queue");
             jdbc.update("UPDATE knowledge_outbox_event SET published_at=now(), lease_until=NULL, last_error=NULL WHERE event_id=? AND published_at IS NULL",
                     event.eventId());
+            if (event.attempt()>1) diagnostics.record(context,"OUTBOX","PUBLISH","INFO","RECOVERED",false);
         } catch (Exception ex) {
-            String error = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
-            if (error.length() > 2000) error = error.substring(0, 2000);
+            diagnostics.record(context,"OUTBOX","PUBLISH","WARN","OUTBOX_FAILED",true);
+            String error = Diagnostics.summary("OUTBOX_FAILED");
             jdbc.update("""
                     UPDATE knowledge_outbox_event
                     SET lease_until=NULL, last_error=?,
@@ -96,5 +104,5 @@ public class KnowledgeOutboxPublisher {
     }
 
     public record KnowledgeIngestionRequested(UUID eventId, UUID jobId, String eventType, Instant createdAt) {}
-    private record OutboxEvent(UUID eventId, UUID jobId, String eventType, Instant createdAt) {}
+    private record OutboxEvent(UUID eventId, UUID jobId, String eventType, Instant createdAt,int attempt,String trace,UUID tenant) {}
 }

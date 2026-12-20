@@ -81,7 +81,16 @@ public class KnowledgeAdminService {
                 (Integer) rs.getObject("version_number"), rs.getString("version_status"),
                 (Integer) rs.getObject("published_version"), rs.getObject("published_version_id", UUID.class),
                 rs.getObject("job_id", UUID.class), rs.getString("job_status"), rs.getString("stage"),
-                (Integer) rs.getObject("attempt_count"), rs.getString("last_error")), tenantId, knowledgeBaseId);
+                (Integer) rs.getObject("attempt_count"), safeError(rs.getString("last_error"))), tenantId, knowledgeBaseId);
+    }
+
+    private static String safeError(String value) {
+        if (value==null) return null;
+        return switch (value) {
+            case "文档解析失败，请检查格式、文件完整性或是否需要 OCR。","任务多次超时，请检查服务后手动重试。",
+                 "读取原文件失败，请检查文件存储。","向量服务超时","生成服务超时","数据服务异常" -> value;
+            default -> "入库异常，请按任务编号查看诊断记录。";
+        };
     }
 
     public void publishVersion(UUID tenantId, UUID knowledgeBaseId, UUID documentId, UUID versionId) {
@@ -136,9 +145,9 @@ public class KnowledgeAdminService {
             UUID next=UUID.randomUUID();
             jdbc.update("UPDATE knowledge_document_version SET status='QUEUED',error_message=NULL,processed_at=NULL WHERE id=?",versionId);
             jdbc.update("""
-                    INSERT INTO knowledge_ingestion_job(id,document_version_id,status,stage,created_at)
-                    VALUES (?,?,'QUEUED','PARSE',now())
-                    """,next,versionId);
+                    INSERT INTO knowledge_ingestion_job(id,document_version_id,status,stage,created_at,origin_trace_id,parent_job_id)
+                    VALUES (?,?,'QUEUED','PARSE',now(),?,?)
+                    """,next,versionId,org.slf4j.MDC.get("traceId"),jobId);
             jdbc.update("INSERT INTO knowledge_outbox_event(event_id,job_id,event_type,created_at) VALUES(?,?,?,now())",
                     UUID.randomUUID(),next,"KNOWLEDGE_INGESTION_REQUESTED");
             return getJob(tenantId,next);
@@ -155,7 +164,7 @@ public class KnowledgeAdminService {
                 WHERE j.id=? AND d.tenant_id=?
                 """, rs -> rs.next() ? new IngestionJobView(rs.getObject("id", UUID.class),
                 rs.getObject("document_version_id", UUID.class), rs.getString("status"), rs.getString("stage"),
-                rs.getInt("attempt_count"), rs.getString("last_error"), instant(rs, "created_at"), instant(rs, "started_at"), instant(rs, "finished_at")) : null,
+                rs.getInt("attempt_count"), safeError(rs.getString("last_error")), instant(rs, "created_at"), instant(rs, "started_at"), instant(rs, "finished_at")) : null,
                 jobId, tenantId);
         if (job==null) throw new KnowledgeNotFoundException("找不到该入库任务");
         return job;
@@ -201,8 +210,8 @@ public class KnowledgeAdminService {
                           object_key, sha256, size_bytes, status, uploaded_by, created_at)
                         VALUES(?,?,?,?,?,?,?,?,?,?,?)
                         """, versionId, documentId, version, originalName, contentType, objectKey, checksum, file.getSize(), "QUEUED", userId, Timestamp.from(now));
-                jdbc.update("INSERT INTO knowledge_ingestion_job(id, document_version_id, status, stage, attempt_count, created_at) VALUES(?,?,?,?,?,?)",
-                        jobId, versionId, "QUEUED", "PARSE", 0, Timestamp.from(now));
+                jdbc.update("INSERT INTO knowledge_ingestion_job(id, document_version_id, status, stage, attempt_count, created_at, origin_trace_id) VALUES(?,?,?,?,?,?,?)",
+                        jobId, versionId, "QUEUED", "PARSE", 0, Timestamp.from(now),org.slf4j.MDC.get("traceId"));
                 jdbc.update("INSERT INTO knowledge_outbox_event(event_id, job_id, event_type, created_at) VALUES(?,?,?,?)",
                         UUID.randomUUID(), jobId, "KNOWLEDGE_INGESTION_REQUESTED", Timestamp.from(now));
                 return new IngestionJobView(jobId, versionId, "QUEUED", "PARSE", 0, null, now, null, null);

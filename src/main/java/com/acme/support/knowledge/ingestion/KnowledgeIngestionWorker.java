@@ -1,5 +1,6 @@
 package com.acme.support.knowledge.ingestion;
 
+import com.acme.support.diagnostics.Diagnostics;
 import com.acme.support.knowledge.messaging.KnowledgeMessagingConfiguration;
 import com.acme.support.knowledge.messaging.KnowledgeOutboxPublisher.KnowledgeIngestionRequested;
 import com.acme.support.knowledge.storage.DocumentObjectStore;
@@ -24,6 +25,8 @@ import java.util.UUID;
 
 @Component
 public class KnowledgeIngestionWorker {
+    @org.springframework.beans.factory.annotation.Autowired
+    private Diagnostics diagnostics;
     private static final Logger log = LoggerFactory.getLogger(KnowledgeIngestionWorker.class);
     private final JdbcTemplate jdbc;
     private final DocumentObjectStore objectStore;
@@ -64,10 +67,10 @@ public class KnowledgeIngestionWorker {
         if (event.eventType() == null || !event.eventType().startsWith("KNOWLEDGE_INGESTION_REQUESTED")) {
             throw new IllegalArgumentException("不支持的知识入库消息类型：" + event.eventType());
         }
-        process(event.jobId());
+        process(event.jobId(),event.eventId());
     }
 
-    private void process(UUID jobId) {
+    private void process(UUID jobId, UUID eventId) {
         SourceDocument source = findSource(jobId);
         if (source == null) {
             log.warn("Knowledge ingestion job {} no longer exists; acknowledging stale message", jobId);
@@ -75,6 +78,7 @@ public class KnowledgeIngestionWorker {
         }
         Integer attempt = claim(jobId);
         if (attempt == null) return;
+        var context=new Diagnostics.Context(source.tenantId(),null,source.trace(),null,jobId,eventId,attempt);
 
         try {
             ParsedDocument parsed;
@@ -88,19 +92,23 @@ public class KnowledgeIngestionWorker {
 
             updateStage(jobId, "EMBED");
             persistChunksAndEmbeddings(jobId, source, parsed, chunks);
+            if (attempt>1 || source.parent()!=null)
+                diagnostics.record(context,"WORKER","COMPLETE","INFO","RECOVERED",false);
             log.info("Knowledge ingestion job {} completed: {} chunks, model {}", jobId, chunks.size(), embeddingProvider.modelKey());
         } catch (TikaDocumentParser.DocumentParseException ex) {
             failPermanently(jobId, source.versionId(), "文档解析失败，请检查格式、文件完整性或是否需要 OCR。");
             metrics.counter("knowledge.ingestion.attempt.errors","code","PARSE_FAILED").increment();
-            log.warn("Knowledge ingestion job {} failed during parsing: {}", jobId, ex.getMessage());
+            diagnostics.record(context,"WORKER","PARSE","ERROR","PARSE_FAILED",false);
         } catch (Exception ex) {
             Failure failure=Failure.classify(ex);
-            String error=ex instanceof IOException ? "读取原文件失败，请检查文件存储。" : failure.message();
+            String error=ex instanceof IOException ? "读取原文件失败，请检查文件存储。" : Diagnostics.summary(failure.code());
             metrics.counter("knowledge.ingestion.attempt.errors","code",failure.code()).increment();
-            log.warn("jobId={} attempt={} code={}",jobId,attempt,failure.code(),ex);
-            if (attempt >= maxAttempts || (!failure.retryable() && !(ex instanceof IOException))) {
+            boolean retry = attempt < maxAttempts && (failure.retryable() || ex instanceof IOException);
+            diagnostics.record(context,"WORKER",failure.code().startsWith("EMBEDDING_") ? "EMBED":"INGEST",
+                    retry ? "WARN":"ERROR",failure.code(),retry);
+            if (!retry) {
                 failPermanently(jobId, source.versionId(), error);
-                log.error("Knowledge ingestion job {} exhausted {} attempts: {}", jobId, attempt, error);
+
                 return;
             }
             markRetryable(jobId, source.versionId(), error);
@@ -111,7 +119,7 @@ public class KnowledgeIngestionWorker {
     private SourceDocument findSource(UUID jobId) {
         return jdbc.query("""
                 SELECT j.id AS job_id, j.document_version_id, d.tenant_id, d.knowledge_base_id,
-                       v.object_key, v.original_filename, v.id AS version_id
+                       v.object_key, v.original_filename,j.origin_trace_id,j.parent_job_id, v.id AS version_id
                 FROM knowledge_ingestion_job j
                 JOIN knowledge_document_version v ON v.id=j.document_version_id
                 JOIN knowledge_document d ON d.id=v.document_id
@@ -122,7 +130,7 @@ public class KnowledgeIngestionWorker {
     private SourceDocument mapSource(ResultSet rs) throws SQLException {
         return new SourceDocument(rs.getObject("job_id", UUID.class), rs.getObject("version_id", UUID.class),
                 rs.getObject("tenant_id", UUID.class), rs.getObject("knowledge_base_id", UUID.class),
-                rs.getString("object_key"), rs.getString("original_filename"));
+                rs.getString("object_key"), rs.getString("original_filename"),rs.getString("origin_trace_id"),rs.getObject("parent_job_id",UUID.class));
     }
 
     private Integer claim(UUID jobId) {
@@ -225,5 +233,5 @@ public class KnowledgeIngestionWorker {
     }
 
     private record SourceDocument(UUID jobId, UUID versionId, UUID tenantId, UUID knowledgeBaseId,
-                                  String objectKey, String originalFilename) {}
+                                  String objectKey, String originalFilename, String trace, UUID parent) {}
 }
