@@ -32,7 +32,7 @@ async function cold(control,run) {
   const host='127.0.0.1:'+listener.address().port
   listener.close()
   await once(listener,'close')
-  const service=spawn('ollama',['serve'],{env:{ PATH:process.env.PATH,HOME:dir,OLLAMA_HOST:host,
+  const service=spawn(process.env.VERIFY_OLLAMA || 'ollama',['serve'],{env:{ PATH:process.env.PATH,HOME:dir,OLLAMA_HOST:host,
     OLLAMA_MODELS:resolve(homedir(),'.ollama/models'),OLLAMA_NO_CLOUD:'1' },stdio:'ignore'})
   const stopped=once(service,'exit')
   try {
@@ -42,6 +42,9 @@ async function cold(control,run) {
       try { return (await fetch(base+'/api/tags')).ok } catch { return false }
     })
     assert.deepEqual(await resident(base),[])
+    const actual=await (await fetch(base+'/api/version')).json()
+    const expected=await (await fetch(local+'/api/version')).json()
+    assert.equal(actual.version,expected.version,'冷启动服务版本不一致，请指定 VERIFY_OLLAMA')
     control.base=base
     await run()
   } finally {
