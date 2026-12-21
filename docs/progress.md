@@ -4,11 +4,11 @@
 
 ## 当前交接
 
-- **最后核验点**　`f2b1a71`，v1.1 [升级回退和分项验收](versions/v1.1/verification.md)。v1.0 业务基线为 `4ec3a78`，v1.0 验收记录 `4469124`。下次从核验点向后检查，含后续台账提交。
-- **当前状态**　2026-12-21 用户确认 [需求](versions/v1.1/requirements.md) 与 [概要设计](versions/v1.1/design.md) `455e6f2`，含 CR-01。REL-01、02、05 本地分项通过，REL-03 已测，CR-02 按用户决定延期。REL-04 已采样且重算一致，人工判分待完成，整版未验收、未发布。
+- **最后核验点**　`088cd65`，v1.2 [设计评审稿](versions/v1.2/design.md)。v1.1 [判分工具补验](versions/v1.1/verification.md) `966702b`。v1.0 业务基线为 `4ec3a78`，v1.0 验收记录 `4469124`。下次从核验点向后检查，含后续台账提交。
+- **当前状态**　2026-12-21 用户确认 [需求](versions/v1.1/requirements.md) 与 [概要设计](versions/v1.1/design.md) `455e6f2`，含 CR-01。REL-01、02、05 本地分项通过，REL-03 已测，CR-02 按用户决定延期。REL-04 已采样且重算一致，判分工具已补验，人工判分待完成，整版未验收、未发布。
 - **上一版**　2026-12-20 v1.0 [本地基线复验通过](versions/v1.0/retest.md)，尚未发布。18 项中 11 项实测通过，7 项结合故障或延迟注入通过。[复验摘录](versions/v1.0/retest-evidence.txt)与[首轮失败记录](versions/v1.0/verification.md)分开保存。
 - **后续观察**　小数点后换行可能影响金额理解，两个实例并发初始化同一管理员会触发唯一约束，窄屏管理页需经问答侧栏退出。见[复验报告末节](versions/v1.0/retest.md)。三项均未变更现有约定。
-- **下一项**　[复核 71 组回答](versions/v1.1/review.html)，导出 review.json 后按[复跑说明](../verification/v1.1/README.md)重新计算[报告](versions/v1.1/baseline.md)。
+- **下一项**　[复核 71 组回答](versions/v1.1/review.html)，导出 review.json 后按[复跑说明](../verification/v1.1/README.md)重新计算[报告](versions/v1.1/baseline.md)。v1.2 先核对授权粒度与新库默认可见性，尚未定稿。
 
 <a id="tracking"></a>
 
@@ -35,7 +35,7 @@
 |---|---|---|---|
 | [v1.0](02-requirements.md) | 已验收，未发布 | [03 概要设计](03-design.md)，`d6df54d`、`67576e9` | [首轮](versions/v1.0/verification.md) → [复验通过](versions/v1.0/retest.md) |
 | [v1.1](versions/v1.1/requirements.md) | 需求定稿 | [概要设计定稿](versions/v1.1/design.md) `455e6f2` | [REL-01、02 分项通过](versions/v1.1/verification.md)，REL-03 已测有反例，REL-05 本地通过，REL-04 待人工判分 |
-| [v1.2](versions/v1.2/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
+| [v1.2](versions/v1.2/requirements.md) | 需求评审稿 `ef109fc` | [设计评审稿](versions/v1.2/design.md) `088cd65` | 前置准备，未定稿、未编码 |
 | [v1.3](versions/v1.3/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
 | [v1.4](versions/v1.4/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
 | [v2.0](versions/v2.0/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
@@ -92,6 +92,8 @@ git show --stat 127d60f
 | v1.1 / REL-03 | 已测有反例 | 定稿 `455e6f2` | `6689863` | [双向题对](versions/v1.1/verification.md) | CR-02 |
 | v1.1 / REL-05 | 分项通过 | 定稿 `455e6f2` | `6837b8b`、`39f0155`、`22fc1b4`、`d4c4e70` | [历史、告警及双租户核对](versions/v1.1/verification.md) | `59eea4c`、`a4027a1`、`f2b1a71` 升级、故障和回退通过 |
 | v1.1 / REL-04 | 已采样 | 定稿 `455e6f2` | `4c601f6`、`059a3cf`、`e9a4351`、`9676b72`、`a87a79b` | [复跑说明](../verification/v1.1/README.md) | `de4677c` 分组重算一致，待人工判分 |
+| v1.1 / REL-04 补验 | 工具通过 | `455e6f2` | `49162dc`、`d880385`、`755ff51` | `966702b` 临时评分重算与浏览器导入导出通过，正式记录仍为 71 组待判 | 人工复核 |
+| v1.2 / ACL-01～03 | 前置评审 | `ef109fc`、`088cd65` | 无 | 核对三个编号、八个场景、相对链接及 git diff --check。没有业务验收证据 | 待评审 |
 
 <a id="changes"></a>
 
@@ -116,3 +118,8 @@ git show --stat 127d60f
 ### v1.1-CR-02　小数断句（本版不采纳）
 
 2026-12-21，原需求只跟踪小数反例，见 [REL-03 实测](versions/v1.1/verification.md)。金额正反序出现审批人错误和无依据门槛。建议保护数字间句点，增加切片与真实双向回归，重建隔离索引，存量资料另行安排。备选保留原规则，后续版本处理。2026-12-21 用户决定维持本版基线，转后续版本处理。保留失败样本，不改切片、不重建存量索引。后续版本按新需求立项。
+
+
+### v1.2 启动前决定
+
+2026-12-21 用户确认本地部门与角色、租户管理员配置且管理权不自动授予阅读权、旧资料租户公开及历史重校验、无法确认来源时隐藏相关回答。撤权提交后新请求立即生效，已开始请求沿用原授权到结束。见[需求评审稿](versions/v1.2/requirements.md)。按初估 42～54 小时，暂保留 2027-03-14 预测，未提前记作开工或验收。
