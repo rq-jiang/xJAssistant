@@ -25,6 +25,8 @@
 
 ## 版本交付入口
 
+2026-12-21 用户批准 v1.2-CR-01。允许 v1.2 开发与 v1.1 人工判分并行。两版独立验收，前版问题单独修复并同步回归。v1.1 未验收通过前不得发布 v1.2。 [v1.2 交付说明书](versions/v1.2/delivery.md)
+
 [阅读 v1.0 交付说明书](versions/v1.0/delivery.md) · [阅读 v1.1 交付说明书](versions/v1.1/delivery.md)
 
 每版进入开发时按[统一模板](versions/delivery-template.md)建立唯一的 `docs/versions/<版本号>/delivery.md`，在台账登记入口。开发期间维护范围和风险，提交验收前补齐证据，验收、回退或发布后更新实际结论。未来版本的需求草案不预填交付结果。

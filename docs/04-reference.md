@@ -131,3 +131,7 @@ V10 结构如下。接口字段采用驼峰命名，不返回 tenant_id、原始
 | diagnostic_event | occurrence_id UUID 主键、tenant_id、occurred_at、source、stage、level、code、retryable、summary。可空 user_id、trace_id、session_id、job_id、event_id、attempt。event_id 指 Outbox 事件。租户加时间及主键建分页索引，租户加追踪号、任务号分别建索引 |
 | diagnostic_alert | id、tenant_id、source、code、status、window_count、opened_at、updated_at、resolved_at。活动行按租户、来源、错误码部分唯一 |
 | diagnostic_coverage | id、instance_id、started_at、ended_at、state、dropped_count。仅内部使用，对外只给覆盖状态，不公开实例及其他租户数量 |
+
+## v1.2 授权接口（设计契约，开发中）
+
+租户取自已认证账号。/api/admin/access 下仅 ADMIN 可访问，读写集合带 revision。GET users 返回启用账号，GET subjects 返回部门、角色和成员。POST subjects 接收 type、name、revision。PUT subjects/{id}/members 接收 memberIds、revision。GET libraries/{id} 读取 visibility、subjectIds 和 revision，PUT 同路径整组替换，PUBLIC 使用空名单。GET audit 按时间和 ID 倒序翻页。并发旧版本返回 409 后重新加载，跨租户对象返回 404。[错误码与快照](versions/v1.2/design.md#ACL-01)
