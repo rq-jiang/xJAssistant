@@ -5,7 +5,7 @@ import { clients } from './session.mjs'
 
 await isolated('fixed',async env=>{
   const { gateway, password, sql, run, databaseUrl, proxy, rollback }=env
-  const { api,user,admin,ask,upload,wait }=await clients(env)
+  const { api,user,admin,ask,upload,wait }=await clients(env,'',{publishToTenant:false})
   const legacy=()=>api('/auth/login',null,{username:'legacytest',password})
   assert.ok((await legacy()).accessToken)
   sql(`create table verification_scope as select '${run}' as run`)
@@ -55,5 +55,5 @@ await isolated('fixed',async env=>{
 },{suite:'rel05',upgrade:true})
 
 async function clientsForRollback(gateway,password) {
-  return clients({gateway,password},'restored')
+  return clients({gateway,password},'restored',{publishToTenant:false})
 }

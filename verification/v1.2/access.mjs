@@ -9,7 +9,7 @@ function seedV10(sql) {
 
 async function verify(env) {
   const {gateway,sql}=env
-  const {api,admin,user,other,docs,upload,wait,publish,ask}=await clients(env,'',true)
+  const {api,admin,user,other,docs,upload,wait,publish,ask}=await clients(env,'',{publishToTenant:false})
   const root='/admin/access'
   const get=(path,who=admin,status=200)=>api(root+path,who,undefined,status)
   const lib='/libraries/'+docs.split('/')[3]
@@ -20,6 +20,7 @@ async function verify(env) {
   assert.deepEqual(initial.subjectIds,[])
   await get(lib,user,403)
   const uid=name=>sql("select id from app_user where username='"+name+"'")
+  const uidAdmin=uid('verifyadmin')
   const alice=uid('verifyalice')
   const foreign=uid('verifybob')
   sql("update app_user set tenant_id=gen_random_uuid() where username='verifybob'")
@@ -89,9 +90,17 @@ async function verify(env) {
   assert.equal(proxy.calls.chat,2)
   await api('/sessions',other,undefined,403)
   const path='/sessions/'+allowed.id
+  const visitor=await api('/auth/register',null,{username:'verifyvisitor',password:env.password},201)
+  for (const q of [question,'需要哪些材料？']) {
+    const refusal=await askAs(visitor.accessToken,q)
+    assert.ok(!contains(refusal))
+    assert.deepEqual(refusal.messages.at(-1).citations,[])
+  }
+  assert.equal(proxy.calls.chat,2)
   const roleRev=await put(members(role.id),{revision:again,memberIds:[alice]})
   const deptRev=await put(members(dept.id),{revision:roleRev,memberIds:[]})
   assert.ok(contains(await api(path,user)))
+  assert.ok(contains(await ask(question)))
   const revoke=await put(members(role.id),{revision:deptRev,memberIds:[]})
   assert.ok(!contains(await api(path,user)))
   assert.ok(!contains(await api('/sessions',user)))
@@ -143,6 +152,16 @@ async function verify(env) {
   await put(old,{visibility:'PUBLIC',subjectIds:[],revision:partial})
   assert.ok(contains(await api('/sessions/'+mixed.id,user)))
   const calls=proxy.calls.chat
+  const current=(await get(lib)).revision
+  await put(lib,{visibility:'PUBLIC',subjectIds:[dept.id],revision:current},400)
+  await put(lib,{visibility:'RESTRICTED',subjectIds:[dept.id,dept.id],revision:current},400)
+  assert.equal((await get(lib)).revision,current)
+  const page1=await get('/audit')
+  const cursor=page1.items[2]
+  const page2=await get('/audit?'+new URLSearchParams({beforeId:cursor.id,beforeTime:cursor.time}))
+  assert.deepEqual(page2.items,page1.items.slice(3))
+  assert.ok(page1.items.every(x=>x.actor_id===uidAdmin && x.trace_id))
+  console.log('audit cursor and actor, invalid grant rollback PASS')
   sql('ALTER TABLE access_member RENAME TO access_member_unavailable')
   try {
     await api('/sessions/'+mixed.id+'/messages',user,{content:'依赖故障'},503)

@@ -1,6 +1,7 @@
 package com.acme.support.knowledge.generation;
 
 import com.acme.support.domain.AnswerCitation;
+import com.acme.support.access.AccessScope;
 import com.acme.support.knowledge.cache.RagAnswerCache;
 import com.acme.support.knowledge.retrieval.KnowledgeRetriever;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -16,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
 
 class RagAnswerProviderTest {
-    private final com.acme.support.access.AccessScope scope = new com.acme.support.access.AccessScope(
+    private final AccessScope scope = new AccessScope(
             UUID.randomUUID(),UUID.randomUUID(),2,3,java.util.Set.of(UUID.randomUUID()));
     private final KnowledgeRetriever retriever = mock(KnowledgeRetriever.class);
     private final OllamaChatModel model = mock(OllamaChatModel.class);
@@ -114,5 +115,28 @@ class RagAnswerProviderTest {
         verify(retriever,never()).retrieve(any(),any(),any());
         verify(model,never()).stream(any(),any(),any());
         verify(cache,never()).store(any(),anyLong(),any(),any(),any(),any(),any());
+    }
+
+    @Test
+    void emptyScopeSkipsCacheEmbeddingAndGeneration() {
+        var denied=new AccessScope(scope.tenantId(),scope.userId(),3,3,java.util.Set.of());
+        var output=new StringBuilder();
+        var answer=provider.stream("需要什么材料？",List.of(),denied,output::append);
+        assertEquals(List.of(),answer.citations());
+        assertEquals(answer.content(),output.toString());
+        verifyNoInteractions(retriever,cache,model);
+    }
+
+    @Test
+    void scopeIsImmutableAndCanonicalAcrossGrantOrder() {
+        var first=UUID.randomUUID();
+        var second=UUID.randomUUID();
+        var ids=new java.util.LinkedHashSet<>(List.of(first,second));
+        var a=new AccessScope(scope.tenantId(),scope.userId(),2,3,ids);
+        ids.clear();
+        var b=new AccessScope(scope.tenantId(),UUID.randomUUID(),2,3,java.util.Set.of(second,first));
+        assertEquals(2,a.libraries().size());
+        assertEquals(a.fingerprint(),b.fingerprint());
+        org.junit.jupiter.api.Assertions.assertNotEquals(scope.fingerprint(),a.fingerprint());
     }
 }

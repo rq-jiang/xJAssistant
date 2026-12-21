@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { until } from './environment.mjs'
 
-export async function clients({ gateway, password }, suffix='', restricted=false) {
+export async function clients({ gateway, password }, suffix='', {publishToTenant=true}={}) {
   async function api(path, token, data, status = 200) {
     const form = data instanceof FormData
     const response = await fetch(gateway + '/api' + path, {
@@ -19,7 +19,7 @@ export async function clients({ gateway, password }, suffix='', restricted=false
   const other = await register('verifybob'+suffix)
   const base = '/admin/knowledge-bases'
   const kb = await api(base,admin,{ name:'测试制度'+suffix },201)
-  if (!restricted) {
+  if (publishToTenant) {
     // REL suites exercise shared material. V11 requires an explicit public grant.
     const path='/admin/access/libraries/'+kb.id
     const { revision }=await api(path,admin)

@@ -137,7 +137,7 @@ export async function isolated(mode, test, { cache = true, suite = "rel01", upgr
     })
     proxy.server.listen(0,host)
     await once(proxy.server,'listening')
-    const jar = 'target/enterprise-support-chat-0.1.0.jar'
+    const jar = upgrade ? process.env.REL05_V10_JAR : 'target/enterprise-support-chat-0.1.0.jar'
     const settings = {
       PORT:'0', RAG_CACHE_ENABLED:String(cache), DATABASE_URL:'jdbc:postgresql://' + host + ':' + db + '/verify',
       DATABASE_USERNAME:'verify', DATABASE_PASSWORD:password, RABBITMQ_HOST:host, RABBITMQ_PORT:mq,
@@ -148,7 +148,7 @@ export async function isolated(mode, test, { cache = true, suite = "rel01", upgr
     const gatewayJar='gateway/target/support-api-gateway-0.1.0.jar'
     if (upgrade) {
       assert.equal(suite,'rel05')
-      assert.ok(process.env.REL05_V9_JAR)
+      assert.ok(process.env.REL05_V9_JAR && jar && !seedV10)
       const old = await start('previous',process.env.REL05_V9_JAR,settings)
       const previousGateway=await start('previous-gateway',gatewayJar,{GATEWAY_PORT:'0',CHAT_API_URL:old})
       assert.equal(sql('select count(*) from flyway_schema_history where success'),'9')
@@ -169,7 +169,7 @@ export async function isolated(mode, test, { cache = true, suite = "rel01", upgr
       compose('exec','-T','db','pg_dump','-U','verify','-Fc','-f','/tmp/v10.dump','verify')
     }
     const app = await start('app',jar,settings)
-    assert.equal(sql('select count(*) from flyway_schema_history where success'), '11')
+    assert.equal(sql('select count(*) from flyway_schema_history where success'), upgrade ? '10' : '11')
     await until(() => readFileSync(resolve(dir,'app.log'),'utf8').includes('ingestion consumer started'))
     const gateway = await start('gateway','gateway/target/support-api-gateway-0.1.0.jar',{
       GATEWAY_PORT:'0', CHAT_API_URL:app
