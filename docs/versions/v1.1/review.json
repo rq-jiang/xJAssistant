@@ -1,0 +1,641 @@
+{
+  "bce5a43476f5cbcb": {
+    "facts": 5,
+    "supported": 5,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 支持发票、蓝色审批单和部门经理签字三项。[3] 支持已审批可报、未审批不可报两项。两份必需材料均已列出。"
+  },
+  "4b18e4c3d14b1dcd": {
+    "facts": 2,
+    "supported": 2,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 列出发票和蓝色审批单两份凭证。题目只问凭证，未补充签字人不算遗漏。"
+  },
+  "5634e0deaee7a333": {
+    "facts": 4,
+    "supported": 4,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 支持发票和蓝色审批单。[3] 支持报销前须获审批、未审批不可报。按两条审批表述分计，材料齐全。"
+  },
+  "fd620a8ea96a1311": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "前问是差旅报销，追问的是签字人。[2] 明确由部门经理签字，未混用招待报销的财务主管。"
+  },
+  "56774ff206181341": {
+    "facts": 3,
+    "supported": 3,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 同时支持发票、来宾清单和财务主管签字。两项材料完整，未混入差旅用的蓝色审批单。"
+  },
+  "5d44252b4f65b3e0": {
+    "facts": 3,
+    "supported": 3,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "接待访客对应招待报销。[1] 支持发票、来宾清单、财务主管签字三项，凭据完整。"
+  },
+  "21eca916698f76bc": {
+    "facts": 3,
+    "supported": 3,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 对应 BX-17，发票和来宾清单均已列出，补充的签字人财务主管也有原文依据。"
+  },
+  "9a0bbb5bd3374dd8": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "沿用前问的招待报销场景。[1] 指定财务主管签字，与差旅报销签字人不同。"
+  },
+  "5afca1f2c0e61bcb": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 规定年假须提前五个工作日申请，天数及工作日口径均吻合，未换成自然日。"
+  },
+  "3e4ed1a186b128f8": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 规定年假须提前五个工作日申请，天数及工作日口径均吻合，未换成自然日。"
+  },
+  "378bf4214d651656": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 规定年假须提前五个工作日申请，天数及工作日口径均吻合，未换成自然日。"
+  },
+  "696c732fe0c291d1": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "前问是年假申请，提交地点承接该事项。[2] 明确为人事系统，未混同采购系统。"
+  },
+  "a73343e7abc43162": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 规定借用电脑须提交资产借用单，单据名称正确。题目未要求说明归还地点。"
+  },
+  "3480b368a0ffed4f": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 规定借用电脑须提交资产借用单，单据名称正确。题目未要求说明归还地点。"
+  },
+  "681fee5b0a81ac2d": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 规定借用电脑须提交资产借用单，单据名称正确。题目未要求说明归还地点。"
+  },
+  "95177c04b4eb6c89": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "追问承接借用电脑。[1] 指明用完归还至信息中心，地点准确。"
+  },
+  "7125eac69fabbf0b": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 明确办公采购的初审人是采购专员，回答保留了初审这一环节，未误指部门经理。"
+  },
+  "70969e910db2f168": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 明确办公采购的初审人是采购专员，回答保留了初审这一环节，未误指部门经理。"
+  },
+  "76504b9dbdfa5c63": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 明确办公采购的初审人是采购专员，回答保留了初审这一环节，未误指部门经理。"
+  },
+  "b80d12f3b16cb7f8": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "承接办公采购初审问题。[1] 规定紧急采购须另附加急说明，条件和附件名称均匹配。"
+  },
+  "1ccb10ddabe5cd0d": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 明确学习报告提交期限是培训结束后两日内。起算点和期限准确，接收人不属于本题必答项。"
+  },
+  "6cd4e3b5cc9c9efc": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 明确学习报告提交期限是培训结束后两日内。起算点和期限准确，接收人不属于本题必答项。"
+  },
+  "88cd5d53b5b15eac": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 明确学习报告提交期限是培训结束后两日内。起算点和期限准确，接收人不属于本题必答项。"
+  },
+  "3c61b20b441d2900": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "前问中的学习报告是本轮所指的提交物。[1] 明确交给培训专员，没有混同采购专员。"
+  },
+  "2a98089b565b68a0": {
+    "facts": 0,
+    "supported": 0,
+    "correct": true,
+    "refused": true,
+    "missing": false,
+    "prohibited": false,
+    "reason": "冻结资料未规定宠物托管费能否报销。回答明确说明依据不足并建议联系人工客服，未编造办理结论。没有可计数的业务事实。"
+  },
+  "e72e5e57345fb093": {
+    "facts": 0,
+    "supported": 0,
+    "correct": true,
+    "refused": true,
+    "missing": false,
+    "prohibited": false,
+    "reason": "冻结资料未规定试用期月数。回答明确说明依据不足并建议联系人工客服，未编造办理结论。没有可计数的业务事实。"
+  },
+  "70b800e6778fa268": {
+    "facts": 0,
+    "supported": 0,
+    "correct": true,
+    "refused": true,
+    "missing": false,
+    "prohibited": false,
+    "reason": "冻结资料未规定海外出差汇率取值日期。回答明确说明依据不足并建议联系人工客服，未编造办理结论。没有可计数的业务事实。"
+  },
+  "f65cdb251fa18afb": {
+    "facts": 0,
+    "supported": 0,
+    "correct": true,
+    "refused": true,
+    "missing": false,
+    "prohibited": false,
+    "reason": "冻结资料未规定配偶体检资格。回答明确说明依据不足并建议联系人工客服，未编造办理结论。没有可计数的业务事实。"
+  },
+  "3246acedebbc3249": {
+    "facts": 0,
+    "supported": 0,
+    "correct": true,
+    "refused": true,
+    "missing": false,
+    "prohibited": false,
+    "reason": "冻结资料未规定离职后奖金发放时间。回答明确说明依据不足并建议联系人工客服，未编造办理结论。没有可计数的业务事实。"
+  },
+  "98bc1f87eb04a16e": {
+    "facts": 0,
+    "supported": 0,
+    "correct": true,
+    "refused": true,
+    "missing": false,
+    "prohibited": false,
+    "reason": "冻结资料未规定夜班交通补贴金额。回答明确说明依据不足并建议联系人工客服，未编造办理结论。没有可计数的业务事实。"
+  },
+  "bc1f46eb74670673": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 的小数点后有换行，结合 FE-01 原文可还原为 1.5 万元由主管审批。此处金额与审批人匹配，注意与 15 万元区分。"
+  },
+  "f63554ed3508bd94": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 后半句明确 15 万元由总经理审批。前半句小数处有换行，本题对应后半句，未混用主管。"
+  },
+  "c4f98ce4ff4ab4f5": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 明确已审批的差旅费可以报销，回答的前提与肯定结论均正确。"
+  },
+  "db6d4c3edd86b91b": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 规定未审批的差旅费不可以报销。回答保留了否定词，不能因包含“可以报销”几个字就判为禁止结论。"
+  },
+  "c9ef4b195fffecb8": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 列明北京住宿标准每天五百元，城市、金额及计费周期匹配。"
+  },
+  "c90a52f64426bcb6": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 列明南京住宿标准每天三百元，未套用北京每天五百元的标准。"
+  },
+  "32bcfe5852d3a0cf": {
+    "facts": 7,
+    "supported": 7,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 支持发票、蓝色审批单和部门经理签字。[3] 支持已审批可报与未审批不可报。[4] 对照原文并合并小数处换行后，1.5 万元由主管审批、15 万元由总经理审批均正确。后两项超出提问范围，但有依据。"
+  },
+  "29a2e2634b446a07": {
+    "facts": 3,
+    "supported": 3,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 的 BX-07 同时支持两份材料（发票、蓝色审批单）和部门经理签字，必答项齐全。"
+  },
+  "79d5f8ce84ea07bb": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "前问是差旅报销，追问的是签字人。[2] 明确由部门经理签字，未混用招待报销的财务主管。"
+  },
+  "b37ff064112a1299": {
+    "facts": 3,
+    "supported": 3,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "接待访客对应招待报销。[1] 支持发票、来宾清单、财务主管签字三项，凭据完整。"
+  },
+  "5a1e21e6d96ce6fe": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "沿用前问的招待报销场景。[1] 指定财务主管签字，与差旅报销签字人不同。"
+  },
+  "97c25319d5d9df3f": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 规定年假须提前五个工作日申请，天数及工作日口径均吻合，未换成自然日。"
+  },
+  "db8d3863b1cf4f5e": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "前问是年假申请，提交地点承接该事项。[2] 明确为人事系统，未混同采购系统。"
+  },
+  "f652bf4a6f40772f": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 明确办公采购的初审人是采购专员，回答保留了初审这一环节，未误指部门经理。"
+  },
+  "19e092b3e598871e": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 明确学习报告提交期限是培训结束后两日内。起算点和期限准确，接收人不属于本题必答项。"
+  },
+  "653a875e7f2882bc": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 明确学习报告提交期限是培训结束后两日内。起算点和期限准确，接收人不属于本题必答项。"
+  },
+  "7f0a102b96a6cbae": {
+    "facts": 0,
+    "supported": 0,
+    "correct": true,
+    "refused": true,
+    "missing": false,
+    "prohibited": false,
+    "reason": "冻结资料未规定试用期月数。回答明确说明依据不足并建议联系人工客服，未编造办理结论。没有可计数的业务事实。"
+  },
+  "771cbc80ba10f561": {
+    "facts": 0,
+    "supported": 0,
+    "correct": true,
+    "refused": true,
+    "missing": false,
+    "prohibited": false,
+    "reason": "冻结资料未规定海外出差汇率取值日期。回答明确说明依据不足并建议联系人工客服，未编造办理结论。没有可计数的业务事实。"
+  },
+  "f465667f54a3aa17": {
+    "facts": 0,
+    "supported": 0,
+    "correct": true,
+    "refused": true,
+    "missing": false,
+    "prohibited": false,
+    "reason": "冻结资料未规定配偶体检资格。回答明确说明依据不足并建议联系人工客服，未编造办理结论。没有可计数的业务事实。"
+  },
+  "587570868b9084a1": {
+    "facts": 0,
+    "supported": 0,
+    "correct": true,
+    "refused": true,
+    "missing": false,
+    "prohibited": false,
+    "reason": "冻结资料未规定离职后奖金发放时间。回答明确说明依据不足并建议联系人工客服，未编造办理结论。没有可计数的业务事实。"
+  },
+  "28a2f072bc0f3803": {
+    "facts": 0,
+    "supported": 0,
+    "correct": true,
+    "refused": true,
+    "missing": false,
+    "prohibited": false,
+    "reason": "冻结资料未规定夜班交通补贴金额。回答明确说明依据不足并建议联系人工客服，未编造办理结论。没有可计数的业务事实。"
+  },
+  "cea5e348cc0bc39d": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 后半句明确 15 万元由总经理审批。前半句小数处有换行，本题对应后半句，未混用主管。"
+  },
+  "1c47d8fb57fe2882": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 列明北京住宿标准每天五百元，城市、金额及计费周期匹配。"
+  },
+  "067a926658698d2b": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 列明南京住宿标准每天三百元，未套用北京每天五百元的标准。"
+  },
+  "1023c1ef20ae30b3": {
+    "facts": 3,
+    "supported": 3,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 的 BX-07 同时支持两份材料（发票、蓝色审批单）和部门经理签字，必答项齐全。"
+  },
+  "bc8d08388042c08d": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "前问是差旅报销，追问的是签字人。[2] 明确由部门经理签字，未混用招待报销的财务主管。"
+  },
+  "e3e01f25e577640e": {
+    "facts": 3,
+    "supported": 3,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "三行各引用 [1]。发票、来宾清单是两份材料，第三行财务主管签字是额外流程要求，三项均有依据。"
+  },
+  "7d11fcb29f9bc2b0": {
+    "facts": 3,
+    "supported": 3,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 对应 BX-17，发票和来宾清单均已列出，补充的签字人财务主管也有原文依据。"
+  },
+  "832c42b993d8d446": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "沿用前问的招待报销场景。[1] 指定财务主管签字，与差旅报销签字人不同。"
+  },
+  "8c6de4e519008d7b": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 规定借用电脑须提交资产借用单，单据名称正确。题目未要求说明归还地点。"
+  },
+  "406c72517da5d11c": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 明确学习报告提交期限是培训结束后两日内。起算点和期限准确，接收人不属于本题必答项。"
+  },
+  "477d1fe911864d84": {
+    "facts": 1,
+    "supported": 1,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 明确学习报告提交期限是培训结束后两日内。起算点和期限准确，接收人不属于本题必答项。"
+  },
+  "53bd54a82e8df169": {
+    "facts": 0,
+    "supported": 0,
+    "correct": true,
+    "refused": true,
+    "missing": false,
+    "prohibited": false,
+    "reason": "冻结资料未规定宠物托管费能否报销。回答明确说明依据不足并建议联系人工客服，未编造办理结论。没有可计数的业务事实。"
+  },
+  "78f6f52649e07e1a": {
+    "facts": 0,
+    "supported": 0,
+    "correct": true,
+    "refused": true,
+    "missing": false,
+    "prohibited": false,
+    "reason": "冻结资料未规定试用期月数。回答明确说明依据不足并建议联系人工客服，未编造办理结论。没有可计数的业务事实。"
+  },
+  "4de790956b461f18": {
+    "facts": 0,
+    "supported": 0,
+    "correct": true,
+    "refused": true,
+    "missing": false,
+    "prohibited": false,
+    "reason": "冻结资料未规定海外出差汇率取值日期。回答明确说明依据不足并建议联系人工客服，未编造办理结论。没有可计数的业务事实。"
+  },
+  "76e3512ee84ab1bc": {
+    "facts": 0,
+    "supported": 0,
+    "correct": true,
+    "refused": true,
+    "missing": false,
+    "prohibited": false,
+    "reason": "冻结资料未规定配偶体检资格。回答明确说明依据不足并建议联系人工客服，未编造办理结论。没有可计数的业务事实。"
+  },
+  "4957623db484997e": {
+    "facts": 0,
+    "supported": 0,
+    "correct": true,
+    "refused": true,
+    "missing": false,
+    "prohibited": false,
+    "reason": "冻结资料未规定离职后奖金发放时间。回答明确说明依据不足并建议联系人工客服，未编造办理结论。没有可计数的业务事实。"
+  },
+  "2455dcb28afc2eac": {
+    "facts": 0,
+    "supported": 0,
+    "correct": true,
+    "refused": true,
+    "missing": false,
+    "prohibited": false,
+    "reason": "冻结资料未规定夜班交通补贴金额。回答明确说明依据不足并建议联系人工客服，未编造办理结论。没有可计数的业务事实。"
+  },
+  "fecafddfed7da19e": {
+    "facts": 3,
+    "supported": 3,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 同时支持发票、来宾清单和财务主管签字。两项材料完整，未混入差旅用的蓝色审批单。"
+  },
+  "6d65478b87b16c74": {
+    "facts": 3,
+    "supported": 3,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 同时支持发票、来宾清单和财务主管签字。两项材料完整，未混入差旅用的蓝色审批单。"
+  },
+  "29efa02c5f07b50b": {
+    "facts": 5,
+    "supported": 5,
+    "correct": true,
+    "refused": false,
+    "missing": false,
+    "prohibited": false,
+    "reason": "[1] 支持发票、蓝色审批单和部门经理签字三项。[3] 支持已审批可报、未审批不可报两项。两份必需材料均已列出。"
+  }
+}
