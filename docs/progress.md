@@ -4,14 +4,14 @@
 
 ## 当前交接
 
-- **最后核验点**　`e50cb9a`，v1.3 检索优化需求草案。此前 `33cfdfb`，v1.1 离线判分页。此前 `8bff096`，v1.2 [本地验收记录](versions/v1.2/verification.md)。`04e9f36`，v1.2 需求和设计定稿。此前 `46f6e96`，v1.2 [V10 样本预检](versions/v1.2/preflight.md)。交付模板和完成条件见 `c33931d`。原核验点 `088cd65` 为 v1.2 [设计评审稿](versions/v1.2/design.md)。v1.1 [判分工具补验](versions/v1.1/verification.md) `966702b`。v1.0 业务基线为 `4ec3a78`，v1.0 验收记录 `4469124`。下次从核验点向后检查，含后续台账提交。
-- **v1.2 状态**　2026-12-21 [组织权限与资料隔离](versions/v1.2/delivery.md)本地 8 项通过，未发布。模型使用固定响应，v1.1 独立验收仍阻塞发布。
-- **v1.1 状态**　2026-12-21 用户确认 [需求](versions/v1.1/requirements.md) 与 [概要设计](versions/v1.1/design.md) `455e6f2`，含 CR-01。REL-01、02、05 本地分项通过，REL-03 已测，CR-02 按用户决定延期。REL-04 已采样且重算一致，判分工具已补验，人工判分待完成，整版未验收、未发布。
+- **最后核验点**　`b904bc6`，v1.2 前版验收依赖解除。v1.1 评分 `f4deeb7`、本地验收 `851d265`。此前 `e50cb9a`，v1.3 检索优化需求草案。此前 `33cfdfb`，v1.1 离线判分页。此前 `8bff096`，v1.2 [本地验收记录](versions/v1.2/verification.md)。`04e9f36`，v1.2 需求和设计定稿。此前 `46f6e96`，v1.2 [V10 样本预检](versions/v1.2/preflight.md)。交付模板和完成条件见 `c33931d`。原核验点 `088cd65` 为 v1.2 [设计评审稿](versions/v1.2/design.md)。v1.1 [判分工具补验](versions/v1.1/verification.md) `966702b`。v1.0 业务基线为 `4ec3a78`，v1.0 验收记录 `4469124`。下次从核验点向后检查，含后续台账提交。
+- **v1.2 状态**　2026-12-21 [组织权限与资料隔离](versions/v1.2/delivery.md)本地 8 项通过，未发布。模型使用固定响应，v1.1 独立验收条件已满足。
+- **v1.1 状态**　2026-12-21 [本地整版验收通过](versions/v1.1/verification.md#acceptance)，未发布。定稿 `455e6f2`，REL-04 人工确认 71/71，两次重算一致。REL-03 金额误答保留，CR-02 延期。
 - **上一版**　2026-12-20 v1.0 [本地基线复验通过](versions/v1.0/retest.md)，尚未发布。18 项中 11 项实测通过，7 项结合故障或延迟注入通过。[复验摘录](versions/v1.0/retest-evidence.txt)与[首轮失败记录](versions/v1.0/verification.md)分开保存。
 - **后续观察**　小数点后换行可能影响金额理解，两个实例并发初始化同一管理员会触发唯一约束，窄屏管理页需经问答侧栏退出。见[复验报告末节](versions/v1.0/retest.md)。三项均未变更现有约定。
-- **下一项**　[复核 71 组回答](versions/v1.1/review.html)，导出 review.json 后按[复跑说明](../verification/v1.1/README.md)重新计算[报告](versions/v1.1/baseline.md)。核对 v1.1 结论和对 v1.2 的影响，涉及两版的问题需同步回归。
+- **下一项**　按 [v1.3 需求草案](versions/v1.3/requirements.md)评审固定样本、相关性标注、质量门槛与输入预算，扩项后重新估时。两版发布另行安排。
 
-- **REL-04 复核准备**　`7b5a26c` 按编号预填 71 组 AI 建议，`33cfdfb` 更新页面和说明。Chrome 两项回归通过。人工确认仍为 0/71，正式基线未改动。`7f1bd2b` [人工复核索引](versions/v1.1/verification.md#rel-04-人工复核索引)。离线重算后报告、判分明细、复核页逐字节一致。71 组对应 162 条追踪记录，仍须人工确认语义。
+- **REL-04 复核准备**　`7b5a26c`、`33cfdfb` 提供预判。正式采用用户[导出文件](versions/v1.1/review.json)，71 组对应 162 条唯一追踪记录。[质量报告](versions/v1.1/baseline.md)按原标准重算，未改原始样本。
 - **ACL-01～03 依赖准备**　`46f6e96` 隔离 PostgreSQL 17 按 V1～V10 SQL 建库，两租户合成记录写入通过。未运行 V11 或应用鉴权。开工条件按下方 CR-01 更新。
 
 ## 版本交付说明书
@@ -23,7 +23,7 @@ v1.2 [交付说明书](versions/v1.2/delivery.md) `8bff096`，含本版实际界
 | 版本入口 | 文档提交 | 补拍检查（Chrome 159，隔离环境，固定响应） |
 |---|---|---|
 | [v1.0](versions/v1.0/delivery.md) | `8980e48` | 导出 `4ec3a78`，临时接入 `node frontend/test/rel01.mjs 01-A fixed`，刷新后消息和引用核对通过 |
-| [v1.1](versions/v1.1/delivery.md) | `10e1ee8` | `node frontend/test/diagnostics.mjs 05` 临时增加截图，首次等待告警超时，复跑通过。REL-04 仍待人工判分 |
+| [v1.1](versions/v1.1/delivery.md) | `10e1ee8` | `node frontend/test/diagnostics.mjs 05` 临时增加截图，首次等待告警超时，复跑通过。后续验收结论见 `851d265` |
 
 <a id="tracking"></a>
 
@@ -34,7 +34,7 @@ v1.2 [交付说明书](versions/v1.2/delivery.md) `8bff096`，含本版实际界
 | 版本 | 实际开始 | 最新预计完成 | 实际验收 | 已投入工时 | 偏差或待核实条件 |
 |---|---|---|---|---|---|
 | v1.0 | 2026-12-20 | 2026-12-27 | 2026-12-20 | — | 原估 8～12 小时，首轮失败后修复与复验另估 4～6 小时。提前完成本地验收，无独立工时记录，暂不调整后续预测 |
-| v1.1 | 2026-12-20 | 2027-02-14 | — | — | 原估 30～42 小时，REL-05 新增 36～54，合计 66～96。按 7 周预测，区间 02-07 至 02-21，尚无可核实工时 |
+| v1.1 | 2026-12-20 | 2027-02-14 | 2026-12-21 | — | 原估 30～42 小时，REL-05 新增 36～54，合计 66～96。按 7 周预测，区间 02-07 至 02-21，尚无可核实工时 |
 | v1.2 | 2026-12-21 | 2027-03-14 | 2026-12-21 | — | 并行提前开工和本地验收，无独立工时记录，未发布 |
 | v1.3 | — | 2027-04-11 | — | — | 原估 36～60 小时，新增 RET-04～07 后待重估，保留原预测 |
 | v1.4 | — | 2027-05-02 | — | — | 备用模型环境 |
@@ -49,7 +49,7 @@ v1.2 [交付说明书](versions/v1.2/delivery.md) `8bff096`，含本版实际界
 | 版本与需求 | 状态 | 概要设计依据 | 实现与验收 |
 |---|---|---|---|
 | [v1.0](02-requirements.md) | 已验收，未发布 | [03 概要设计](03-design.md)，`d6df54d`、`67576e9` | [首轮](versions/v1.0/verification.md) → [复验通过](versions/v1.0/retest.md) |
-| [v1.1](versions/v1.1/requirements.md) | 需求定稿 | [概要设计定稿](versions/v1.1/design.md) `455e6f2` | [REL-01、02 分项通过](versions/v1.1/verification.md)，REL-03 已测有反例，REL-05 本地通过，REL-04 待人工判分 |
+| [v1.1](versions/v1.1/requirements.md) | 需求定稿 | [概要设计定稿](versions/v1.1/design.md) `455e6f2` | [REL-01、02 分项通过](versions/v1.1/verification.md)，REL-03 已测有反例，REL-05 本地通过，REL-04 人工判分完成，本地验收通过，未发布 |
 | [v1.2](versions/v1.2/requirements.md) | 需求定稿 | [设计定稿](versions/v1.2/design.md) `04e9f36` | [交付说明书](versions/v1.2/delivery.md)，本地验收通过，未发布 |
 | [v1.3](versions/v1.3/requirements.md) | 需求草案 `e50cb9a` | 待编写 | 无交付记录 |
 | [v1.4](versions/v1.4/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
@@ -106,8 +106,8 @@ git show --stat 127d60f
 | v1.1 / REL-02 | 五项混合通过 | 定稿 `455e6f2` | `423c49c` | [隔离队列与注入证据](versions/v1.1/verification.md) | REL-03 |
 | v1.1 / REL-03 | 已测有反例 | 定稿 `455e6f2` | `6689863` | [双向题对](versions/v1.1/verification.md) | CR-02 |
 | v1.1 / REL-05 | 分项通过 | 定稿 `455e6f2` | `6837b8b`、`39f0155`、`22fc1b4`、`d4c4e70` | [历史、告警及双租户核对](versions/v1.1/verification.md) | `59eea4c`、`a4027a1`、`f2b1a71` 升级、故障和回退通过 |
-| v1.1 / REL-04 | 已采样 | 定稿 `455e6f2` | `4c601f6`、`059a3cf`、`e9a4351`、`9676b72`、`a87a79b` | [复跑说明](../verification/v1.1/README.md) | `de4677c` 分组重算一致，待人工判分 |
-| v1.1 / REL-04 补验 | 工具通过 | `455e6f2` | `49162dc`、`d880385`、`755ff51` | `966702b` 临时评分重算与浏览器导入导出通过，正式记录仍为 71 组待判 | 人工复核 |
+| v1.1 / REL-04 | 本地通过 | 定稿 `455e6f2` | `4c601f6`、`059a3cf`、`e9a4351`、`9676b72`、`a87a79b` | [复跑说明](../verification/v1.1/README.md) | `de4677c` 原始样本，`f4deeb7` 71/71 人工确认，`851d265` 整版通过 |
+| v1.1 / REL-04 补验 | 工具通过 | `455e6f2` | `49162dc`、`d880385`、`755ff51` | `966702b` 临时评分重算与浏览器导入导出通过，当时待判的 71 组现已归档 | 已完成 |
 | v1.2 / ACL-01～03 | 本地验收 | `04e9f36` | 后端 `3224ffb`、`85d6a40`、`9d2cd75`，前端 `4c0cb86`，测试 `6a650fe`、`50665eb` | [八项验证及回退](versions/v1.2/verification.md) `8bff096`，Java 33 项、npm 7 个入口、Chrome、V10 恢复及前版关键回归 | 本地通过，未发布 |
 
 <a id="changes"></a>
