@@ -135,6 +135,12 @@ REL-05 七项按上述隔离条件分项通过。未做生产上线、外部通�
 
 ### REL-04 人工复核索引
 
+2026-12-21 已为 71 组提供 [AI 建议](review-suggestions.json)。[复核页](review.html)按内容编号预填，人工记录优先。核对后点击“确认并继续”，仅已确认项进入 review.json。翻页不会保存编辑，刷新、关闭前先导出。重开后导入上次导出文件，点“首个待判”。不得将建议文件作为正式评分导入。
+
+建议口径按独立业务结论计数，签字人、材料和额外审批条件分别核对。明确拒答且未编造时业务事实和有依据条数均为 0。重点复核第 31、37 组小数断行以及第 34 组否定语义。预判不改变基线，人工确认后再按原命令重算。
+
+Chrome 运行 `cd frontend && node --test test/review.test.js`，两项通过。检查全部预填字段、跳过不确认、仅导出已确认组、修改和重新导入。测试下载未写入正式报告目录。
+
 在 `1d72eed` 的临时副本中执行 `node verification/v1.1/report.mjs rel042dcf7ea4e67a rel040b9ca967f626 rel04457fb7bfd1a2` 和 `node verification/v1.1/review.mjs`。逐字节比对 baseline.md、review-items.json 和 review.html，三份均一致。未重新调用模型。
 
 [离线复核页](review.html)按[明细](review-items.json)顺序显示 71 组，对应 162 条追踪记录。以下序号仅适用于该批次，可在下拉框跳转。检查全部 71 组，优先核对以下容易误判的内容。
