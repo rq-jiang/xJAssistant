@@ -1,5 +1,6 @@
 package com.acme.support.application;
 
+import com.acme.support.access.*;
 import com.acme.support.diagnostics.Diagnostics;
 import com.acme.support.domain.ChatMessage;
 import com.acme.support.domain.ChatSession;
@@ -24,29 +25,41 @@ public class ChatService {
     private final ChatSessionStore store;
     private final AnswerProvider answerProvider;
     private final io.micrometer.core.instrument.MeterRegistry metrics;
-    public ChatService(ChatSessionStore store, AnswerProvider answerProvider, io.micrometer.core.instrument.MeterRegistry metrics) {
+    private final AccessService access;
+    private final HistoryAccess history;
+    public ChatService(AccessService access, HistoryAccess history, ChatSessionStore store, AnswerProvider answerProvider, io.micrometer.core.instrument.MeterRegistry metrics) {
+        this.access=access; this.history=history;
         this.store=store;
         this.answerProvider=answerProvider;
         this.metrics=metrics;
     }
 
-    public List<ChatSession> sessions(UUID ownerId) { return store.findAll(ownerId); }
+    public AccessScope snapshot(UUID ownerId,UUID tenantId) { return access.snapshot(tenantId,ownerId); }
+    public List<ChatSession> sessions(AccessScope scope) {
+        return store.findAll(scope.userId(),scope.tenantId()).stream().map(s->history.project(s,scope).view()).toList();
+    }
     public ChatSession create(UUID ownerId, UUID tenantId) {
+        snapshot(ownerId,tenantId);
         Instant now=Instant.now();
         return store.save(new ChatSession(UUID.randomUUID(), ownerId, tenantId, "新对话", now, now));
     }
-    public ChatSession get(UUID id, UUID ownerId) { return store.find(id, ownerId).orElseThrow(() -> new SessionNotFoundException(id)); }
+    private ChatSession raw(UUID id,AccessScope scope) {
+        return store.find(id,scope.userId(),scope.tenantId()).orElseThrow(()->new SessionNotFoundException(id));
+    }
+    public ChatSession get(UUID id,AccessScope scope) { return history.project(raw(id,scope),scope).view(); }
     public ChatSession send(UUID id, UUID ownerId, UUID tenantId, String text) {
-        return stream(id, ownerId, tenantId, text, ignored -> {});
+        return stream(id,snapshot(ownerId,tenantId),text,ignored -> {});
     }
 
-    public ChatSession stream(UUID id, UUID ownerId, UUID tenantId, String text, Consumer<String> onToken) {
-        ChatSession session=get(id, ownerId);
-        if (!session.tenantId().equals(tenantId)) throw new SessionNotFoundException(id);
+    public ChatSession stream(UUID id, AccessScope scope, String text, Consumer<String> onToken) {
+        UUID tenantId=scope.tenantId(),ownerId=scope.userId();
+        ChatSession session=raw(id,scope);
+        var projection=history.project(session,scope);
         Instant now=Instant.now();
         UUID messageId=UUID.randomUUID();
         long started=System.nanoTime();
-        session.add(new ChatMessage(messageId, ChatMessage.Role.USER, text, now));
+        var question=new ChatMessage(messageId, ChatMessage.Role.USER, text, now);
+        session.add(question);
         if (session.messages().size()==1) session.title(text.length()>80 ? text.substring(0,80)+"…" : text);
         session=store.save(session);
         try {
@@ -55,13 +68,14 @@ public class ChatService {
                 onToken.accept(GREETING_REPLY);
                 answer=new AnswerProvider.AnswerResult(GREETING_REPLY, List.of());
             } else {
-                answer=answerProvider.stream(text, session.messages().stream()
-                        .filter(message -> message.failureCode()==null).toList(), tenantId, onToken);
+                var context=new java.util.ArrayList<>(projection.context());
+                context.add(question);
+                answer=answerProvider.stream(text,context,scope,onToken);
             }
-            session.add(new ChatMessage(UUID.randomUUID(), ChatMessage.Role.ASSISTANT, answer.content(), Instant.now(), answer.citations()));
-            ChatSession saved=store.save(session);
+            var reply=new ChatMessage(UUID.randomUUID(),ChatMessage.Role.ASSISTANT,answer.content(),Instant.now(),answer.citations());
+            ChatSession saved=history.saveAnswer(session,reply,projection.dependencies(),scope);
             metrics.timer("chat.answer","result","SUCCESS").record(System.nanoTime()-started,java.util.concurrent.TimeUnit.NANOSECONDS);
-            return saved;
+            return history.project(saved,scope).view();
         } catch (RuntimeException ex) {
             String code=Failure.classify(ex).code();
             metrics.timer("chat.answer","result",code).record(System.nanoTime()-started,java.util.concurrent.TimeUnit.NANOSECONDS);
@@ -83,6 +97,6 @@ public class ChatService {
         String normalized=text.toLowerCase(Locale.ROOT).replaceAll("[\\p{P}\\s]+", "");
         return GREETINGS.contains(normalized);
     }
-    public void delete(UUID id, UUID ownerId) { if (store.find(id, ownerId).isEmpty()) throw new SessionNotFoundException(id); store.delete(id, ownerId); }
+    public void delete(UUID id, AccessScope scope) { raw(id,scope); store.delete(id,scope.userId(),scope.tenantId()); }
     public static class SessionNotFoundException extends RuntimeException { public SessionNotFoundException(UUID id) { super("Chat session not found: "+id); } }
 }

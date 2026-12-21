@@ -32,19 +32,19 @@ public class JpaChatSessionStore implements ChatSessionStore {
 
     @Override @Transactional
     public ChatSession save(ChatSession session) {
-        ChatSessionEntity entity = sessions.findByIdAndOwnerId(session.id(), session.ownerId())
+        ChatSessionEntity entity = sessions.findByIdAndOwnerIdAndTenantId(session.id(), session.ownerId(),session.tenantId())
                 .orElseGet(() -> new ChatSessionEntity(session.id(), session.ownerId(), session.tenantId(), session.title(), session.createdAt(), session.updatedAt()));
         entity.setTitle(session.title()); entity.setUpdatedAt(session.updatedAt());
         var known = entity.getMessages().stream().map(ChatMessageEntity::getId).collect(java.util.stream.Collectors.toSet());
         session.messages().stream().filter(m -> !known.contains(m.id())).forEach(m -> entity.addMessage(new ChatMessageEntity(m.id(), m.role().name(), m.content(), m.createdAt(), toJson(m.citations()))));
-        return toDomain(sessions.save(entity));
+        return toDomain(sessions.saveAndFlush(entity));
     }
     @Override @Transactional(readOnly=true)
-    public Optional<ChatSession> find(UUID id, UUID ownerId) { return sessions.findByIdAndOwnerId(id, ownerId).map(this::toDomain); }
+    public Optional<ChatSession> find(UUID id, UUID ownerId, UUID tenantId) { return sessions.findByIdAndOwnerIdAndTenantId(id, ownerId,tenantId).map(this::toDomain); }
     @Override @Transactional(readOnly=true)
-    public List<ChatSession> findAll(UUID ownerId) { return sessions.findAllByOwnerIdOrderByUpdatedAtDesc(ownerId).stream().map(this::toDomain).toList(); }
+    public List<ChatSession> findAll(UUID ownerId, UUID tenantId) { return sessions.findAllByOwnerIdAndTenantIdOrderByUpdatedAtDesc(ownerId,tenantId).stream().map(this::toDomain).toList(); }
     @Override @Transactional
-    public void delete(UUID id, UUID ownerId) { sessions.deleteByIdAndOwnerId(id, ownerId); }
+    public void delete(UUID id, UUID ownerId, UUID tenantId) { sessions.deleteByIdAndOwnerIdAndTenantId(id, ownerId,tenantId); }
 
     private ChatSession toDomain(ChatSessionEntity entity) {
         ChatSession session = new ChatSession(entity.getId(), entity.getOwnerId(), entity.getTenantId(), entity.getTitle(), entity.getCreatedAt(), entity.getUpdatedAt());

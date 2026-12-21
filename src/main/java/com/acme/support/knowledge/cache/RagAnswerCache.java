@@ -1,5 +1,6 @@
 package com.acme.support.knowledge.cache;
 
+import com.acme.support.access.AccessScope;
 import com.acme.support.domain.AnswerCitation;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -44,7 +45,7 @@ public class RagAnswerCache {
 
     public boolean isEnabled() { return enabled; }
 
-    public Optional<CachedAnswer> findExact(UUID tenantId, String question, String generationFingerprint) {
+    public Optional<CachedAnswer> findExact(AccessScope scope, String question, String generationFingerprint) {
         if (!enabled) return Optional.empty();
         String normalized=normalize(question);
         if (normalized.isBlank()) return Optional.empty();
@@ -52,13 +53,19 @@ public class RagAnswerCache {
                 SELECT c.id, c.answer, c.citations_json::text AS citations_json
                 FROM rag_answer_cache c
                 JOIN tenant_knowledge_revision r ON r.tenant_id=c.tenant_id AND r.revision=c.knowledge_revision
-                WHERE c.tenant_id=? AND c.normalized_question=? AND c.generation_fingerprint=? AND c.expires_at>now()
+                WHERE c.tenant_id=? AND c.knowledge_revision=? AND c.access_revision=? AND c.scope_hash=?
+                  AND jsonb_array_length(c.citations_json)>0 AND NOT EXISTS (
+                      SELECT 1 FROM jsonb_array_elements(c.citations_json) item
+                      WHERE NOT EXISTS (SELECT 1 FROM knowledge_document d
+                           WHERE d.id=(item->>'documentId')::uuid AND d.tenant_id=c.tenant_id
+                             AND d.knowledge_base_id=ANY(?)))
+                  AND c.normalized_question=? AND c.generation_fingerprint=? AND c.expires_at>now()
                 ORDER BY c.created_at DESC LIMIT 1
                 """, (rs, row) -> map(rs.getObject("id", UUID.class), rs.getString("answer"), rs.getString("citations_json")),
-                tenantId, normalized, generationFingerprint).stream().findFirst().map(this::recordHit);
+                scope.tenantId(), scope.knowledgeRevision(), scope.revision(), scope.fingerprint(), scope.ids(), normalized, generationFingerprint).stream().findFirst().map(this::recordHit);
     }
 
-    public Optional<CachedAnswer> findSimilar(UUID tenantId, float[] vector, String generationFingerprint) {
+    public Optional<CachedAnswer> findSimilar(AccessScope scope, float[] vector, String generationFingerprint) {
         if (!enabled) return Optional.empty();
         String pgVector=toPgVector(vector);
         return jdbc.query("""
@@ -66,16 +73,22 @@ public class RagAnswerCache {
                        1 - (c.question_embedding <=> CAST(? AS vector)) AS score
                 FROM rag_answer_cache c
                 JOIN tenant_knowledge_revision r ON r.tenant_id=c.tenant_id AND r.revision=c.knowledge_revision
-                WHERE c.tenant_id=? AND c.generation_fingerprint=? AND c.expires_at>now()
+                WHERE c.tenant_id=? AND c.knowledge_revision=? AND c.access_revision=? AND c.scope_hash=?
+                  AND jsonb_array_length(c.citations_json)>0 AND NOT EXISTS (
+                      SELECT 1 FROM jsonb_array_elements(c.citations_json) item
+                      WHERE NOT EXISTS (SELECT 1 FROM knowledge_document d
+                           WHERE d.id=(item->>'documentId')::uuid AND d.tenant_id=c.tenant_id
+                             AND d.knowledge_base_id=ANY(?)))
+                  AND c.generation_fingerprint=? AND c.expires_at>now()
                   AND 1 - (c.question_embedding <=> CAST(? AS vector)) >= ?
                 ORDER BY c.question_embedding <=> CAST(? AS vector)
                 LIMIT 1
                 """, (rs, row) -> map(rs.getObject("id", UUID.class), rs.getString("answer"), rs.getString("citations_json")),
-                pgVector, tenantId, generationFingerprint, pgVector, similarityThreshold, pgVector)
+                pgVector, scope.tenantId(), scope.knowledgeRevision(), scope.revision(), scope.fingerprint(), scope.ids(), generationFingerprint, pgVector, similarityThreshold, pgVector)
                 .stream().findFirst().map(this::recordHit);
     }
 
-    public void store(UUID tenantId, long revision, String question, float[] vector,
+    public void store(AccessScope scope, long revision, String question, float[] vector,
                       String generationFingerprint, String answer, List<AnswerCitation> citations) {
         if (!enabled || citations==null || citations.isEmpty() || answer==null || answer.isBlank()) return;
         String normalized=normalize(question);
@@ -85,16 +98,18 @@ public class RagAnswerCache {
         catch (IOException ex) { throw new IllegalStateException("无法序列化问答缓存引用", ex); }
         jdbc.update("""
                 INSERT INTO rag_answer_cache(id, tenant_id, knowledge_revision, normalized_question, question,
-                    question_embedding, generation_fingerprint, answer, citations_json, created_at, expires_at)
-                SELECT ?, r.tenant_id, r.revision, ?, ?, CAST(? AS vector), ?, ?, CAST(? AS jsonb), now(), ?
+                    question_embedding, generation_fingerprint, answer, citations_json, created_at, expires_at, access_revision, scope_hash)
+                SELECT ?, r.tenant_id, r.revision, ?, ?, CAST(? AS vector), ?, ?, CAST(? AS jsonb), now(), ?, ?, ?
                 FROM tenant_knowledge_revision r
                 WHERE r.tenant_id=? AND r.revision=?
-                ON CONFLICT (tenant_id, knowledge_revision, generation_fingerprint, normalized_question)
+                  AND EXISTS (SELECT 1 FROM access_revision a WHERE a.tenant_id=r.tenant_id AND a.revision=?)
+                ON CONFLICT ON CONSTRAINT cache_by_scope
                 DO UPDATE SET question=EXCLUDED.question, question_embedding=EXCLUDED.question_embedding,
                     answer=EXCLUDED.answer, citations_json=EXCLUDED.citations_json,
                     hit_count=0, created_at=now(), last_hit_at=NULL, expires_at=EXCLUDED.expires_at
                 """, UUID.randomUUID(), normalized, question, toPgVector(vector), generationFingerprint,
-                answer, citationsJson, java.sql.Timestamp.from(Instant.now().plus(ttl)), tenantId, revision);
+                answer, citationsJson, java.sql.Timestamp.from(Instant.now().plus(ttl)), scope.revision(), scope.fingerprint(),
+                scope.tenantId(), revision, scope.revision());
     }
 
     @Scheduled(fixedDelayString="${app.rag.cache.cleanup-interval:3600000}")

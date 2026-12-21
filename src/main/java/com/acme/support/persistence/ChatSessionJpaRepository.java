@@ -6,7 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface ChatSessionJpaRepository extends JpaRepository<ChatSessionEntity, UUID> {
-    List<ChatSessionEntity> findAllByOwnerIdOrderByUpdatedAtDesc(UUID ownerId);
-    Optional<ChatSessionEntity> findByIdAndOwnerId(UUID id, UUID ownerId);
-    void deleteByIdAndOwnerId(UUID id, UUID ownerId);
+    List<ChatSessionEntity> findAllByOwnerIdAndTenantIdOrderByUpdatedAtDesc(UUID ownerId, UUID tenantId);
+    Optional<ChatSessionEntity> findByIdAndOwnerIdAndTenantId(UUID id, UUID ownerId, UUID tenantId);
+    void deleteByIdAndOwnerIdAndTenantId(UUID id, UUID ownerId, UUID tenantId);
 }

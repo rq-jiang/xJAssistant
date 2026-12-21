@@ -1,5 +1,6 @@
 package com.acme.support.knowledge.retrieval;
 
+import com.acme.support.access.AccessScope;
 import com.acme.support.domain.AnswerCitation;
 import com.acme.support.knowledge.ingestion.EmbeddingProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -23,8 +24,8 @@ public class KnowledgeRetriever {
         this.jdbc=jdbc; this.embeddings=embeddings; this.topK=Math.max(1, Math.min(topK, 20)); this.minScore=minScore;
     }
 
-    public List<AnswerCitation> retrieve(String question, UUID tenantId) {
-        return retrieve(question, tenantId, embedQuery(question));
+    public List<AnswerCitation> retrieve(String question, AccessScope scope) {
+        return retrieve(question, scope, embedQuery(question));
     }
 
     public float[] embedQuery(String question) {
@@ -35,7 +36,7 @@ public class KnowledgeRetriever {
         return embeddings.modelKey()+":"+embeddings.dimensions();
     }
 
-    public List<AnswerCitation> retrieve(String question, UUID tenantId, float[] vector) {
+    public List<AnswerCitation> retrieve(String question, AccessScope scope, float[] vector) {
         return jdbc.query("""
                 SELECT d.id AS document_id, d.title AS document_title, c.section_path,
                        c.chunk_index, c.content,
@@ -45,6 +46,7 @@ public class KnowledgeRetriever {
                 JOIN knowledge_document_version v ON v.id=c.document_version_id
                 JOIN knowledge_document d ON d.id=v.document_id
                 WHERE e.model_key=? AND c.tenant_id=? AND d.tenant_id=?
+                  AND d.knowledge_base_id=ANY(?)
                   AND d.archived_at IS NULL AND d.published_version_id=v.id
                 ORDER BY e.embedding <=> CAST(? AS vector)
                 LIMIT ?
@@ -53,7 +55,7 @@ public class KnowledgeRetriever {
             String excerpt=content.length()<=720 ? content : content.substring(0, 720)+"…";
             return new AnswerCitation(rs.getObject("document_id", UUID.class), rs.getString("document_title"),
                     rs.getString("section_path"), rs.getInt("chunk_index"), excerpt, rs.getDouble("score"));
-        }, toPgVector(vector), embeddings.modelKey(), tenantId, tenantId, toPgVector(vector), topK)
+        }, toPgVector(vector), embeddings.modelKey(), scope.tenantId(), scope.tenantId(), scope.ids(), toPgVector(vector), topK)
                 .stream().filter(hit -> hit.score() >= minScore).toList();
     }
 

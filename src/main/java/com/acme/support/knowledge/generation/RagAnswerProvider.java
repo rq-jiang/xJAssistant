@@ -1,10 +1,10 @@
 package com.acme.support.knowledge.generation;
 
+import com.acme.support.access.AccessScope;
 import com.acme.support.diagnostics.Diagnostics;
 import com.acme.support.application.AnswerProvider;
 import com.acme.support.domain.AnswerCitation;
 import com.acme.support.domain.ChatMessage;
-import com.acme.support.knowledge.application.TenantKnowledgeRevisionService;
 import com.acme.support.knowledge.cache.RagAnswerCache;
 import com.acme.support.knowledge.retrieval.KnowledgeRetriever;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -41,14 +41,14 @@ public class RagAnswerProvider implements AnswerProvider {
     private final OllamaChatModel chatModel;
     private final RagAnswerCache answerCache;
     private final io.micrometer.core.instrument.Counter cacheErrors;
-    private final TenantKnowledgeRevisionService knowledgeRevisions;
+
 
     public RagAnswerProvider(KnowledgeRetriever retriever, OllamaChatModel chatModel,
-                             RagAnswerCache answerCache, TenantKnowledgeRevisionService knowledgeRevisions,
+                             RagAnswerCache answerCache,
                              io.micrometer.core.instrument.MeterRegistry metrics) {
         this.cacheErrors=metrics.counter("rag.cache.errors");
         this.retriever=retriever; this.chatModel=chatModel;
-        this.answerCache=answerCache; this.knowledgeRevisions=knowledgeRevisions;
+        this.answerCache=answerCache;
     }
 
     private <T> T cache(UUID tenantId,java.util.function.Supplier<T> operation, T fallback) {
@@ -63,21 +63,26 @@ public class RagAnswerProvider implements AnswerProvider {
     }
 
     @Override
-    public AnswerResult answer(String question, List<ChatMessage> conversation, UUID tenantId) {
-        return stream(question, conversation, tenantId, ignored -> {});
+    public AnswerResult answer(String question, List<ChatMessage> conversation, AccessScope scope) {
+        return stream(question, conversation, scope, ignored -> {});
     }
 
     @Override
-    public AnswerResult stream(String question, List<ChatMessage> conversation, UUID tenantId, Consumer<String> onToken) {
+    public AnswerResult stream(String question, List<ChatMessage> conversation, AccessScope scope, Consumer<String> onToken) {
+        UUID tenantId=scope.tenantId();
+        if (scope.libraries().isEmpty()) {
+            onToken.accept(NO_EVIDENCE);
+            return new AnswerResult(NO_EVIDENCE,List.of());
+        }
         List<ChatMessage> history=conversation.size()>0 ? conversation.subList(0, conversation.size()-1) : List.of();
         boolean cacheable = history.isEmpty() && answerCache.isEnabled()
                 && !NUMERIC_OR_MONEY.matcher(Normalizer.normalize(question, Normalizer.Form.NFKC)).find();
-        long revision=cacheable ? cache(tenantId,() -> knowledgeRevisions.current(tenantId), -1L) : -1;
+        long revision=cacheable ? scope.knowledgeRevision() : -1;
         String fingerprint = revision > 0
                 ? chatModel.cacheFingerprint(CACHE_POLICY_VERSION + "|" + PROMPT_VERSION + SYSTEM_PROMPT + retriever.embeddingModelKey())
                 : null;
         if (revision>0) {
-            var exact=cache(tenantId,() -> answerCache.findExact(tenantId, question, fingerprint), java.util.Optional.<RagAnswerCache.CachedAnswer>empty());
+            var exact=cache(tenantId,() -> answerCache.findExact(scope, question, fingerprint), java.util.Optional.<RagAnswerCache.CachedAnswer>empty());
             if (exact.isPresent()) {
                 RagAnswerCache.CachedAnswer cached=exact.get();
                 onToken.accept(cached.content());
@@ -87,7 +92,7 @@ public class RagAnswerProvider implements AnswerProvider {
 
         float[] queryVector=retriever.embedQuery(question);
         if (revision>0) {
-            var similar=cache(tenantId,() -> answerCache.findSimilar(tenantId, queryVector, fingerprint), java.util.Optional.<RagAnswerCache.CachedAnswer>empty());
+            var similar=cache(tenantId,() -> answerCache.findSimilar(scope, queryVector, fingerprint), java.util.Optional.<RagAnswerCache.CachedAnswer>empty());
             if (similar.isPresent()) {
                 RagAnswerCache.CachedAnswer cached=similar.get();
                 onToken.accept(cached.content());
@@ -95,7 +100,7 @@ public class RagAnswerProvider implements AnswerProvider {
             }
         }
 
-        List<AnswerCitation> citations=retriever.retrieve(question, tenantId, queryVector);
+        List<AnswerCitation> citations=retriever.retrieve(question, scope, queryVector);
         if (citations.isEmpty()) {
             onToken.accept(NO_EVIDENCE);
             return new AnswerResult(NO_EVIDENCE, List.of());
@@ -122,7 +127,7 @@ public class RagAnswerProvider implements AnswerProvider {
         turns.add(new OllamaChatModel.ChatTurn("user", prompt));
         String answer=chatModel.stream(SYSTEM_PROMPT, turns, onToken);
         if (revision>0) cache(tenantId,() -> {
-            answerCache.store(tenantId, revision, question, queryVector, fingerprint, answer, citations);
+            answerCache.store(scope, revision, question, queryVector, fingerprint, answer, citations);
             return true;
         }, false);
         return new AnswerResult(answer, citations);
