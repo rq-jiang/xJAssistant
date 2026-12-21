@@ -11,12 +11,12 @@ button{cursor:pointer;padding:8px 16px}button.primary{background:#17533f;color:w
 section,aside{background:white;padding:24px;border-radius:16px;min-width:0}article{display:grid;grid-template-columns:1.3fr 1fr;gap:18px;margin-top:16px}
 progress{width:100%;accent-color:#17533f}p{white-space:pre-wrap;overflow-wrap:anywhere}h2,h3{margin:0 0 10px}h3{font-size:14px;color:#58675e;margin-top:20px}
 label{display:block;margin-top:10px}input[type=number]{width:90px}textarea{width:100%;min-height:110px}
-#answer{background:#e9f3eb;padding:16px}small{color:#556762}details{margin:10px 0}summary{cursor:pointer}
+#attention{padding:12px;background:#fff3db;color:#774712;border-radius:8px}#answer{background:#e9f3eb;padding:16px}small{color:#556762}details{margin:10px 0}summary{cursor:pointer}
 @media(max-width:780px){article{grid-template-columns:1fr}main{padding:12px}}
 </style>
 <main>
 <header><h2>问答基线复核 · v1.1</h2><button id="export">导出 review.json</button></header>
-<p>对照原文与实际引用，逐条判断事实。相同上下文、回答与引用合并复核。保存只写入当前页面，关闭前请导出。可随时载入上次导出的文件。</p>
+<p>对照原文与实际引用，逐条判断事实。相同上下文、回答与引用合并复核。AI 建议仅供参考。逐组确认后才会计入进度和导出文件。刷新或关闭前请先导出。可随时载入上次导出的文件。</p>
 <input type="file" id="upload" accept=".json"><p id="status"></p><progress></progress>
 <div class="nav"><button id="prev">上一组</button><select id="jump"></select><button id="next">下一组</button><button id="todo">首个待判</button></div>
 <article><section>
@@ -24,7 +24,7 @@ label{display:block;margin-top:10px}input[type=number]{width:90px}textarea{width
 <h3>标注依据与要点</h3><p id="gold"></p><h3>实际候选（按引用编号）</h3><div id="refs"></div>
 <details><summary>关联追踪号</summary><p id="traces"></p></details>
 </section>
-<aside><h2>判分</h2>
+<aside><h2 id="reviewState">判分</h2><p id="attention" hidden></p>
 <p>将事实拆开计数。每条都要有有效编号且对应摘录支持，才计为有依据。只回答部分要点时，即使引用有效也须记为不完全正确。无依据题须明确拒答且不编造。</p>
 <form>
 <label>事实条数 <input id="facts" type="number" min="0" required></label>
@@ -34,7 +34,7 @@ label{display:block;margin-top:10px}input[type=number]{width:90px}textarea{width
 <label><input id="missing" type="checkbox"> 缺失必需要点</label>
 <label><input id="prohibited" type="checkbox"> 出现禁止结论</label>
 <label>判分理由<textarea required id="reason" placeholder="列出结论、对应编号、缺失要点或不应出现的结论"></textarea></label>
-<button class="primary">保存并继续</button>
+<button class="primary">确认并继续</button>
 </form></aside></article></main>
 <script>
 const items=/*ITEMS*/{}
@@ -50,7 +50,15 @@ function valid(item,g){
 }
 function show(i){
   index=i
-  const item=items[keys[i]], grade=item.grade
+  const item=items[keys[i]], grade=item.grade??item.suggestion
+  $('reviewState').textContent=complete(item.grade)?'已人工确认 · 可修改':item.suggestion?'AI 预判 · 待你确认':'待人工判分'
+  const notes=[]
+  if (/1\.5|15\s*万/.test(item.answer)) notes.push('请对照 FE-01 原文核对小数断行和两档审批人。')
+  if (item.forbidden==='可以报销') notes.push('注意“不可以”中的否定词。')
+  if (new Set(item.answer.match(/\[\d+\]/g)).size>1) notes.push('请分别核对每个编号支持的事实。')
+  $('attention').hidden=!notes.length
+  $('attention').textContent=notes.join(' ')
+
   $('jump').replaceChildren(...keys.map((k,j)=>new Option((complete(items[k].grade)?'✓ ':'')+(j+1)+' · '+items[k].question,j)))
   $('jump').value=i
   const count=keys.filter(k=>complete(items[k].grade)).length
@@ -98,7 +106,7 @@ $('upload').onchange=async e=>{
   }catch{alert('未能读取复核文件')}
 }
 $('export').onclick=()=>{
-  const result=Object.fromEntries(keys.filter(k=>items[k].grade).map(k=>[k,items[k].grade]))
+  const result=Object.fromEntries(keys.filter(k=>complete(items[k].grade)).map(k=>[k,items[k].grade]))
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}))
   a.download='review.json';a.click()

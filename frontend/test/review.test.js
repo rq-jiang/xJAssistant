@@ -32,3 +32,39 @@ test('离线复核可导出再导入，未知编号不污染已有判分',async 
   assert.match(warning.message(),/无效/)
   assert.equal(await p.inputValue('#reason'),'临时测试')
 })
+
+test('AI 预判仅预填，跳过和导出不会批量确认',async t=>{
+  const {readFileSync}=await import('node:fs')
+  const root=resolve(import.meta.dirname,'../..')
+  const load=name=>JSON.parse(readFileSync(resolve(root,'docs/versions/v1.1',name),'utf8'))
+  const items=load('review-items.json')
+  const {suggestions}=load('review-suggestions.json')
+  const keys=Object.keys(items)
+  const browser=await chromium.launch({channel:'chrome'})
+  t.after(()=>browser.close())
+  const page=await browser.newPage()
+  await page.goto(pathToFileURL(resolve(root,'docs/versions/v1.1/review.html')).href)
+  // Test an unreviewed copy in memory, even if the report later contains human ratings.
+  await page.evaluate(()=>{for(const item of Object.values(items)) item.grade=null;show(0)})
+  const exported=async()=>{
+    const download=page.waitForEvent('download')
+    await page.click('#export')
+    return JSON.parse(readFileSync(await (await download).path(),'utf8'))
+  }
+  assert.deepEqual(await exported(),{})
+  assert.equal(keys.length,71)
+  const actual=await page.evaluate(()=>keys.map((k,i)=>{
+    show(i)
+    return {facts:Number($('facts').value),supported:Number($('supported').value),
+      correct:$('correct').value==='yes',refused:$('refused').value==='yes',
+      missing:$('missing').checked,prohibited:$('prohibited').checked,reason:$('reason').value}
+  }))
+  assert.deepEqual(actual,keys.map(k=>suggestions[k]))
+  assert.deepEqual(await exported(),{})
+  await page.click('#todo')
+  await page.click('button.primary')
+  assert.deepEqual(await exported(),{[keys[0]]:suggestions[keys[0]]})
+  await page.click('#next')
+  await page.click('#todo')
+  assert.equal(await page.inputValue('#jump'),'1')
+})
