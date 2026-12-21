@@ -1,0 +1,27 @@
+{
+  "build": "90821cf369b39a2abed641c55665c17ebb19ac336fb803322bfb25211f606b8b",
+  "snapshot": "37da1e762d690223467a74d8aabafd12218372baa3c74553bd79f265751a12e2",
+  "models": [
+    [
+      "bge-m3:latest",
+      "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab"
+    ],
+    [
+      "qwen3.5:4b",
+      "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13"
+    ]
+  ],
+  "ollama": "0.40.22",
+  "concurrency": 1,
+  "temperature": 0.2,
+  "topK": 6,
+  "minScore": 0.35,
+  "maxCandidates": 12,
+  "chunkBudget": 6,
+  "byteBound": 1200,
+  "cache": false,
+  "think": false,
+  "maxTokens": 512,
+  "holdout": "540db5fe58c40ccaee5013f4b019f68392ed99f6f7659cb4cf4661d412993cd0",
+  "samples": "b519f4c56fc114eb5993061cf766fcb1f23b6b064f7b72b90f9e654cf6ee309f"
+}

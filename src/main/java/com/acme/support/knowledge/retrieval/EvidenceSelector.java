@@ -67,7 +67,9 @@ public final class EvidenceSelector {
             if (!amounts.isEmpty() && !values.isEmpty() && Collections.disjoint(amounts,values)) continue;
             if (NEGATIVE.matcher(plan.query()).find() && body.contains("已审批") && !NEGATIVE.matcher(body).find()) continue;
             int overlap=0;
-            for(var term:terms) overlap+=heading.contains(term)?3:body.contains(term)?1:0;
+            for (var term:terms) overlap+=heading.contains(term)?3:body.contains(term)?2:0;
+            // A single generic heading match must not outweigh a semantic first hit with body support.
+            if (!vector.isEmpty() && vector.getFirst().chunkId().equals(hit.chunkId())) overlap+=2;
             candidates.add(new Candidate(hit,scores.get(hit.chunkId()),overlap,codes));
         }
         candidates.sort(Comparator.comparingDouble(Candidate::fusion).reversed().thenComparing(c->c.hit.chunkId()));

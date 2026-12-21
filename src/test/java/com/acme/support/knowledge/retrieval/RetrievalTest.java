@@ -60,4 +60,12 @@ class RetrievalTest {
             assertTrue(EvidenceSelector.select(QueryPlanner.plan(q,List.of()),List.of(conflicting),List.of(),
                     6,1200,true,Long.MAX_VALUE).selection().hits().isEmpty());
     }
+
+    @Test void semanticFirstWithBodySupportBeatsIsolatedHeadingWord() {
+        var device=hit("设备借用","借电脑要提交资产借用单");
+        var procurement=hit("办公采购","采购需要审批");
+        var decision=EvidenceSelector.select(QueryPlanner.plan("临时办公电脑要填哪张表？",List.of()),
+                List.of(device,procurement),List.of(procurement,device),6,1200,true,Long.MAX_VALUE);
+        assertEquals(device.chunkId(),decision.selection().hits().getFirst().chunkId());
+    }
 }
