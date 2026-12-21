@@ -7,3 +7,25 @@
 - `9ad5dd6`、`91c4a64` 增加版本与片段标识、引用投影和界面兼容。JDK 21 执行 `mvn -o -q package` 35 项通过，`cd frontend && npm run build && npm test` 8 个入口通过。隔离 V11 下 `node verification/v1.2/access.mjs` 批次 acl01abf28467b9ae 通过授权与恢复回归。
 - `node frontend/test/rel01.mjs 01-A fixed` 首次 rel01d0155fac83b3 因新增 false 标志与旧消息结构不一致失败。`5d31ca6` 只在无效引用时输出标志，重打包复跑 rel01e22a77da9678 通过。以上为默认向量模式，固定模型。
 - 用户已核对并确认封存 [24 道保留题](holdout.md)，原件 `e9ce832`，摘要见[封存文件](../../../verification/v1.3/holdout.sha256)。仅在锁定配置后执行正式对照。不得用保留集调参。
+
+## 2026-12-21 RET-01～07 首轮正式对照
+
+**未通过。** [对照表](report.md)与[逐轮排序](details.json)保留冻结结果。默认保持向量模式和关闭展示过滤。未修改已封存的标注或据此调参。
+
+- `21492e8` 接通双路检索、重排与计量。真实调优集 `node verification/v1.3/run.mjs tune ranked` 的 [36 轮](evidence/tune-ranked-ret075fde798032c0.jsonl)中，临时办公电脑误入采购章节。批次记录启动时 HEAD，包含当时未提交的实现。仅用调优集调整标题、正文与向量首位权重，补充回归。调整后 JDK 21 `mvn -o -q package` 41 项通过，`node verification/v1.3/paths.mjs` ret06478880cff2d9 固定响应通过。覆盖全角编号、缺失和多编号、澄清、换题、缓存、发布后历史版本、跳号及无效引用。预算溢出与重排超时由 RetrievalTest 覆盖。
+- `node verification/v1.3/lock.mjs` 一次性写入[锁定清单](../../../verification/v1.3/lock.json)，随调整提交为 `46bc94b`。Darwin 25.4.0、16 GiB、Node v24.14.0、pgvector 1.0.0-pg17-trixie、RabbitMQ 4.1-management、Ollama 0.40.22。bge-m3:latest 与 qwen3.5:4b 预热后检查驻留，单并发、关闭答案缓存。两次隔离导入以章节、片段序号与文本核对相同快照，独立数据库 UUID 不共用。
+- 顺序运行 `node verification/v1.3/run.mjs formal vector` 与 `node verification/v1.3/run.mjs formal ranked`，各 180 个目标轮、30 个前置轮、1 个预热轮。请求错误 0。各组实际生成前置回答可能不同。混合召回用新路径同请求的融合阶段，未另跑第三组生成。两次 `node verification/v1.3/report.mjs` 的 report.md、details.json、review.html SHA-256 一致。后续复核直接离线重算，不重建锁或复跑保留集。
+- 调优集固定 Precision@6 从 99/540 降至 96/540。code1 明确限定 BX-07，三轮排除已标为补充的 FE-02。保留集 hold-rewrite1 三轮均将 BX-17 放首位、BX-07 放第二位，仅送入 BX-17。直接证据保留 57/60，低于全保留要求。差旅材料 direct1 三轮仅送 BX-07。展示来源编号与送模位置不一致 0 轮，不代表每条事实都有支持。
+- `node verification/v1.3/calibrate.mjs` 的[分段校准](evidence/calibration.json)覆盖 357 个实际生成目标轮。2 和 200 字输入重复计数分别为 13、112，未执行强制卸载冷启动。固定顺序追加模板、系统、问题、历史，资料取终态实测总量减去前四段。分段归因依赖追加次序。8 个完整重放绝对偏差均为 0。规则重排无模型调用。保留集配对 57 轮按此顺序分别为 3306 / 5985 / 519 / 400 / 12000 和 3306 / 5985 / 519 / 338 / 2457。原路径 hold-code2 三轮无证据未生成，排除于配对，仍计入全量。输入下降 43.25%，首段 P95 下降 40.65%，送模无关占比相对下降 59.87%。节省无法抵消必要证据丢失。
+- `node verification/v1.3/report-test.mjs` 验证缺轮、错误编号及模拟评分汇总。`node frontend/test/review-v13.mjs --verify` 用临时 Chrome 下载校验导出与续审，未写入正式评分。[审核页](review.html)共 214 组，尚未人工确认。导出的 review-v1.3.json 全量核准后放入本目录再重算。人工质量与错误复用结论未出，正式对照禁用缓存，不能推断零错误复用。
+
+## 固定代理与回退
+
+以下均为本地隔离环境，不纳入模型质量统计。验证脚本见 `7c7e7db` 及同期前端测试。
+
+- `node verification/v1.3/faults.mjs` 首次 ret050abf2ab402d0 的固定向量全部相同，电脑题取到差旅缓存。测试改用分主题向量，ret0542148385ad3a 通过生成中发布、词面语句超时回滚、单路重查、显式编号保护及降级不写缓存。该测试不代表真实模型缓存复用正确率。
+- `node verification/v1.3/isolation.mjs` 首次 ret03b657e22fa288 测试变量引用早于初始化，修正后 ret033cc9172551eb 通过进行中撤权、管理员无阅读权、恢复授权、同库回退 vector 并关闭过滤。回退后旧正文不变，完整三条来源可读，新问恢复六条，未跨模式命中缓存。
+- `node verification/v1.2/access.mjs` acl01271cf1b6e224 与 `node frontend/test/access.mjs --verify` acl03c093fcf92ee2 通过默认路径权限、审计、跨租户、恢复、移动端撤权及重登回归。
+- 首次批处理将文件与参数合并导致模块未找到。单独运行 `node frontend/test/retrieval.mjs --verify` ret03ee56dcbbb9e1，Chrome 159.0.8154.110 通过流式与刷新后 [1]、[3] 原号、版本及无效编号提示。
+
+[变更评审 CR-01](changes.md) 待决定。人工审核未完成，不能据自动检查宣称版本通过。

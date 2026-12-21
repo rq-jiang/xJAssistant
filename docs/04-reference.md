@@ -27,7 +27,8 @@
 
 - **AuthResponse** 包含 accessToken、tokenType、expiresIn（秒）、userId、username、role。当前没有刷新令牌接口。
 - **SessionView** 包含 id、title、createdAt、updatedAt、messages。消息含 id、role（user 或 assistant）、content、createdAt、citations、failureCode。失败码属于对应用户提问，空值不证明后台任务仍在运行或已成功。
-- **AnswerCitation** 包含 documentId、documentTitle、sectionPath、chunkIndex、excerpt、score。chunkIndex 从 0 开始，score 是召回余弦相似度。未保存文档版本 UUID 或页码，不能只靠 documentId 和序号重新定位历史版本。
+- **AnswerCitation** 包含 documentId、documentTitle、sectionPath、chunkIndex、excerpt、score。chunkIndex 从 0 开始。向量命中的 score 为余弦相似度，词面命中可能为匹配权重，不能跨通道当成置信概率。
+- **v1.3 候选版本** 新引用增加 documentVersionId、chunkId、sourceNumber 和 locationStatus。定位状态 EXACT 表示对应版本和片段，LEGACY 表示旧摘录，UNAVAILABLE 表示无法定位。旧数据字段可空，禁止根据序号猜测版本。开启过滤时，正文 [3] 仍对应第三个送模片段，缺号不重排。无效编号触发消息级 unverifiedCitation=true，正常时省略。展示过滤在历史鉴权之后执行，持久化和撤权检查仍覆盖完整依赖。
 
 ### 管理员接口
 

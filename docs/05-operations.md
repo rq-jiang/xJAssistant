@@ -73,6 +73,9 @@ npm --prefix frontend run dev
 | KNOWLEDGE_EMBEDDING_MODEL、KNOWLEDGE_EMBEDDING_DIMENSIONS、KNOWLEDGE_EMBEDDING_BATCH_SIZE | bge-m3、1024、16 | 更换模型要重新生成对应向量。改变维度还要处理 V8 缓存列及索引 |
 | RAG_ENABLED、RAG_CACHE_ENABLED | 均为 true | 前者关闭切到占位回答，后者关闭跳过缓存读写与清理 |
 | RAG_CACHE_SIMILARITY_THRESHOLD、RAG_CACHE_TTL、RAG_CACHE_CLEANUP_INTERVAL | 0.96、168h、3600000 毫秒 | 门槛调整需要对比误命中样例，清理周期不决定查询有效性 |
+| RAG_RETRIEVAL_MODE | vector | v1.3 候选开关，vector 原向量、hybrid 双路融合、ranked 融合后规则重排 |
+| RAG_CONTEXT_MAX_CHUNKS、RAG_CONTEXT_TOKEN_BUDGET | 6、1200 | 新路径最多 1～6 条，资料预算为正整数，按 UTF-8 字节保守估算 |
+| RAG_CITATION_FILTER_ENABLED | false | 开启后仅展示正文有效引用，保留送模原编号 |
 | RAG_RETRIEVAL_TOP_K、RAG_RETRIEVAL_MIN_SCORE | 6、0.35 | Top K 被限制到 1～20，实际候选可能更少 |
 | RAG_GENERATION_MODEL、RAG_GENERATION_TEMPERATURE、RAG_GENERATION_THINK | qwen3.5:4b、0.2、false | 换模型前确认本机可用。当前没有自动主备切换 |
 | RAG_GENERATION_MAX_TOKENS、RAG_GENERATION_TIMEOUT | 512、180s | 输出上限限制在 64～2048。模型读取超时、SSE 生命周期和前端超时是不同限制 |
@@ -190,3 +193,9 @@ GROUP BY r.tenant_id, r.revision;
 迁移前排空请求和入库任务，保存数据库、原件和配置的同一恢复点。核对 Flyway 版本、租户与库 ID、已发布指针及账号启用状态。V11 迁移需要更新缓存唯一约束，安排停写窗口。服务健康后按[八项用例](versions/v1.2/verification.md)抽查本租户、跨租户、撤权与新会话，关注 access.denied、access.query.errors、access.history.hidden 和 rag.cache.errors。授权变动后旧缓存失效，检索预热需使用合法授权账号。
 
 权限故障期间禁用外部读取，保留受限库和审计。禁止仅切回旧二进制或统一改为公开。隔离恢复 V10 后核对库 ID、发布指针、文件和后续增量，重新建立授权边界并验证后再决定切换。复验命令及本次恢复覆盖范围见[交付说明书](versions/v1.2/delivery.md)。
+
+## v1.3 隔离验证与回退
+
+正式对照参数见[冻结清单](../verification/v1.3/lock.json)。仅在隔离评测环境启用 synthetic-evaluation 配置，此配置记录合成片段标识。普通环境检查 RET_INPUT 的路径、调用次数及分段字节数，RET_USAGE 的 promptTokens 来自 Ollama。unknown 表示计量缺失，禁止以零补齐。按追踪号关联两者，观察 rag.retrieval.requests 的 lexical_timeout、rank_timeout 和 revision_changed 以及 rag.prompt.unknown。排查时勿附带用户原文、登录信息或成员列表。
+
+未达标时保持 RAG_RETRIEVAL_MODE=vector 和 RAG_CITATION_FILTER_ENABLED=false。隔离环境回退需重启全部候选实例，保持同一 V11 授权库和原知识版本。模式和过滤配置参与缓存指纹。先用受限账号验证历史遮蔽，再用有权账号核对历史版本、正文、完整来源及新问答。遇到越权立即封闭受影响读取。禁止绕过鉴权或手工改写历史来源。
