@@ -4,11 +4,11 @@
 
 ## 当前交接
 
-- **最后核验点**　`a87a79b`，v1.1 [异常管理与评测工具](versions/v1.1/verification.md)。v1.0 业务基线为 `4ec3a78`，v1.0 验收记录 `4469124`。下次从核验点向后检查，含后续台账提交。
-- **当前状态**　2026-12-21 用户确认 [需求](versions/v1.1/requirements.md) 与 [概要设计](versions/v1.1/design.md) `455e6f2`，含 CR-01。开发中，REL-01、02 分项通过，01-A 含真实 Ollama，异常路径采用受控注入。整版未验收。
+- **最后核验点**　`f2b1a71`，v1.1 [升级回退和分项验收](versions/v1.1/verification.md)。v1.0 业务基线为 `4ec3a78`，v1.0 验收记录 `4469124`。下次从核验点向后检查，含后续台账提交。
+- **当前状态**　2026-12-21 用户确认 [需求](versions/v1.1/requirements.md) 与 [概要设计](versions/v1.1/design.md) `455e6f2`，含 CR-01。REL-01、02、05 本地分项通过，REL-03 已测，CR-02 按用户决定延期。REL-04 已采样且重算一致，人工判分待完成，整版未验收、未发布。
 - **上一版**　2026-12-20 v1.0 [本地基线复验通过](versions/v1.0/retest.md)，尚未发布。18 项中 11 项实测通过，7 项结合故障或延迟注入通过。[复验摘录](versions/v1.0/retest-evidence.txt)与[首轮失败记录](versions/v1.0/verification.md)分开保存。
 - **后续观察**　小数点后换行可能影响金额理解，两个实例并发初始化同一管理员会触发唯一约束，窄屏管理页需经问答侧栏退出。见[复验报告末节](versions/v1.0/retest.md)。三项均未变更现有约定。
-- **下一项**　REL-03 路径通过，03-D 金额反例已决定后续处理。REL-04 实测及判分进行中，REL-05 升级与回退演练待完成。REL-05 核对主动取消伴随的断链日志，避免误计系统故障。
+- **下一项**　[复核 71 组回答](versions/v1.1/review.html)，导出 review.json 后按[复跑说明](../verification/v1.1/README.md)重新计算[报告](versions/v1.1/baseline.md)。
 
 <a id="tracking"></a>
 
@@ -34,7 +34,7 @@
 | 版本与需求 | 状态 | 概要设计依据 | 实现与验收 |
 |---|---|---|---|
 | [v1.0](02-requirements.md) | 已验收，未发布 | [03 概要设计](03-design.md)，`d6df54d`、`67576e9` | [首轮](versions/v1.0/verification.md) → [复验通过](versions/v1.0/retest.md) |
-| [v1.1](versions/v1.1/requirements.md) | 需求定稿 | [概要设计定稿](versions/v1.1/design.md) `455e6f2` | [REL-01、02 分项通过](versions/v1.1/verification.md)，REL-03 已测有反例，REL-04～05 验证中 |
+| [v1.1](versions/v1.1/requirements.md) | 需求定稿 | [概要设计定稿](versions/v1.1/design.md) `455e6f2` | [REL-01、02 分项通过](versions/v1.1/verification.md)，REL-03 已测有反例，REL-05 本地通过，REL-04 待人工判分 |
 | [v1.2](versions/v1.2/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
 | [v1.3](versions/v1.3/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
 | [v1.4](versions/v1.4/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
@@ -90,8 +90,8 @@ git show --stat 127d60f
 | v1.1 / REL-01 01-B～E、双 504 | 分项通过 | 定稿 `455e6f2` | `2d8ef91`、`da9e147`、`1bd014b`、`e621bd0` | [六项受控复验与两次测试修正](versions/v1.1/verification.md) | REL-02 02-A |
 | v1.1 / REL-02 | 五项混合通过 | 定稿 `455e6f2` | `423c49c` | [隔离队列与注入证据](versions/v1.1/verification.md) | REL-03 |
 | v1.1 / REL-03 | 已测有反例 | 定稿 `455e6f2` | `6689863` | [双向题对](versions/v1.1/verification.md) | CR-02 |
-| v1.1 / REL-05 | 分项验证中 | 定稿 `455e6f2` | `6837b8b`、`39f0155`、`22fc1b4`、`d4c4e70` | [历史、告警及双租户核对](versions/v1.1/verification.md) | 升级、故障和回退 |
-| v1.1 / REL-04 | 采样中 | 定稿 `455e6f2` | `4c601f6`、`059a3cf`、`e9a4351`、`9676b72`、`a87a79b` | [复跑说明](../verification/v1.1/README.md) | 分组重算及人工判分 |
+| v1.1 / REL-05 | 分项通过 | 定稿 `455e6f2` | `6837b8b`、`39f0155`、`22fc1b4`、`d4c4e70` | [历史、告警及双租户核对](versions/v1.1/verification.md) | `59eea4c`、`a4027a1`、`f2b1a71` 升级、故障和回退通过 |
+| v1.1 / REL-04 | 已采样 | 定稿 `455e6f2` | `4c601f6`、`059a3cf`、`e9a4351`、`9676b72`、`a87a79b` | [复跑说明](../verification/v1.1/README.md) | `de4677c` 分组重算一致，待人工判分 |
 
 <a id="changes"></a>
 
