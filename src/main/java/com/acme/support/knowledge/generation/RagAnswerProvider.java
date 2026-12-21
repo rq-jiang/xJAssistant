@@ -7,6 +7,9 @@ import com.acme.support.domain.AnswerCitation;
 import com.acme.support.domain.ChatMessage;
 import com.acme.support.knowledge.cache.RagAnswerCache;
 import com.acme.support.knowledge.retrieval.KnowledgeRetriever;
+import com.acme.support.knowledge.retrieval.EvidenceSelector;
+import com.acme.support.knowledge.retrieval.QueryPlanner;
+import com.acme.support.knowledge.retrieval.RetrievalMetrics;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
@@ -37,6 +40,7 @@ public class RagAnswerProvider implements AnswerProvider {
             如果资料不足以回答，直接说明当前知识库没有足够依据，并建议联系人工客服。
             """;
 
+    private final RetrievalMetrics usage;
     private final KnowledgeRetriever retriever;
     private final OllamaChatModel chatModel;
     private final RagAnswerCache answerCache;
@@ -44,8 +48,9 @@ public class RagAnswerProvider implements AnswerProvider {
 
 
     public RagAnswerProvider(KnowledgeRetriever retriever, OllamaChatModel chatModel,
-                             RagAnswerCache answerCache,
+                             RagAnswerCache answerCache, RetrievalMetrics usage,
                              io.micrometer.core.instrument.MeterRegistry metrics) {
+        this.usage=usage;
         this.cacheErrors=metrics.counter("rag.cache.errors");
         this.retriever=retriever; this.chatModel=chatModel;
         this.answerCache=answerCache;
@@ -71,11 +76,19 @@ public class RagAnswerProvider implements AnswerProvider {
     public AnswerResult stream(String question, List<ChatMessage> conversation, AccessScope scope, Consumer<String> onToken) {
         UUID tenantId=scope.tenantId();
         if (scope.libraries().isEmpty()) {
+            usage.input("no_evidence","","","","");
             onToken.accept(NO_EVIDENCE);
             return new AnswerResult(NO_EVIDENCE,List.of());
         }
         List<ChatMessage> history=conversation.size()>0 ? conversation.subList(0, conversation.size()-1) : List.of();
-        boolean cacheable = history.isEmpty() && answerCache.isEnabled()
+        var plan=retriever.optimized()?QueryPlanner.plan(question,history):
+                new QueryPlanner.Plan(question,java.util.Set.of(),!history.isEmpty(),null);
+        if (plan.clarification()!=null) {
+            usage.input("clarify","","","","");
+            onToken.accept(plan.clarification());
+            return new AnswerResult(plan.clarification(),List.of(),!history.isEmpty());
+        }
+        boolean cacheable = history.isEmpty() && plan.codes().isEmpty() && answerCache.isEnabled()
                 && !NUMERIC_OR_MONEY.matcher(Normalizer.normalize(question, Normalizer.Form.NFKC)).find();
         long revision=cacheable ? scope.knowledgeRevision() : -1;
         String fingerprint = revision > 0
@@ -85,30 +98,39 @@ public class RagAnswerProvider implements AnswerProvider {
             var exact=cache(tenantId,() -> answerCache.findExact(scope, question, fingerprint), java.util.Optional.<RagAnswerCache.CachedAnswer>empty());
             if (exact.isPresent()) {
                 RagAnswerCache.CachedAnswer cached=exact.get();
+                usage.input("cache","","","","");
                 onToken.accept(cached.content());
                 return new AnswerResult(cached.content(), cached.citations());
             }
         }
 
-        float[] queryVector=retriever.embedQuery(question);
+        float[] queryVector=retriever.embedQuery(plan.query());
         if (revision>0) {
             var similar=cache(tenantId,() -> answerCache.findSimilar(scope, queryVector, fingerprint), java.util.Optional.<RagAnswerCache.CachedAnswer>empty());
             if (similar.isPresent()) {
                 RagAnswerCache.CachedAnswer cached=similar.get();
+                usage.input("cache","","","","");
                 onToken.accept(cached.content());
                 return new AnswerResult(cached.content(), cached.citations());
             }
         }
 
-        List<AnswerCitation> citations=retriever.retrieve(question, scope, queryVector);
+        var selection=retriever.optimized()?retriever.search(plan,scope,queryVector):
+                new EvidenceSelector.Selection(retriever.retrieve(question,scope,queryVector),false,false);
+        if (selection.insufficient()) {
+            String prompt="现有资料不足以完整覆盖所有条件，请缩小范围或拆分问题。";
+            usage.input("insufficient","","","","");
+            onToken.accept(prompt);
+            return new AnswerResult(prompt,List.of(),plan.followUp());
+        }
+        List<AnswerCitation> citations=selection.hits();
         if (citations.isEmpty()) {
+            usage.input("no_evidence","","","","");
             onToken.accept(NO_EVIDENCE);
             return new AnswerResult(NO_EVIDENCE, List.of());
         }
 
-        String context=citations.stream().map(hit -> "[%d] 文档：%s\n章节：%s\n内容：\n%s".formatted(
-                citations.indexOf(hit)+1, hit.documentTitle(), hit.sectionPath()==null ? "未标注" : hit.sectionPath(), hit.excerpt()))
-                .collect(java.util.stream.Collectors.joining("\n\n"));
+        String context=EvidenceSelector.context(citations);
         String prompt="""
                 请回答下面的问题。只使用 <knowledge_context> 中的资料，并按要求标注来源编号。
 
@@ -122,11 +144,13 @@ public class RagAnswerProvider implements AnswerProvider {
                 """.formatted(context, question);
 
         List<OllamaChatModel.ChatTurn> turns=new java.util.ArrayList<>();
-        history.stream().skip(Math.max(0, history.size()-8)).forEach(message -> turns.add(
+        if (plan.followUp()) history.stream().skip(Math.max(0, history.size()-8)).forEach(message -> turns.add(
                 new OllamaChatModel.ChatTurn(message.role()==ChatMessage.Role.USER ? "user" : "assistant", message.content())));
+        usage.input("generation",SYSTEM_PROMPT,turns.stream().map(OllamaChatModel.ChatTurn::content)
+                .collect(java.util.stream.Collectors.joining()),question,context);
         turns.add(new OllamaChatModel.ChatTurn("user", prompt));
         String answer=chatModel.stream(SYSTEM_PROMPT, turns, onToken);
-        if (revision>0) cache(tenantId,() -> {
+        if (revision>0 && !selection.degraded()) cache(tenantId,() -> {
             answerCache.store(scope, revision, question, queryVector, fingerprint, answer, citations);
             return true;
         }, false);

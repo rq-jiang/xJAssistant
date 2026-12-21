@@ -30,8 +30,9 @@ public class OllamaChatModel {
     private final boolean think;
     private final int maxTokens;
     private final ObjectMapper objectMapper;
+    private final com.acme.support.knowledge.retrieval.RetrievalMetrics metrics;
 
-    public OllamaChatModel(RestClient.Builder builder,
+    public OllamaChatModel(RestClient.Builder builder, com.acme.support.knowledge.retrieval.RetrievalMetrics metrics,
                            @Value("${app.knowledge.embedding.base-url:http://localhost:11434}") String baseUrl,
                            @Value("${app.rag.generation.model:qwen3.5:4b}") String model,
                            @Value("${app.rag.generation.temperature:0.2}") double temperature,
@@ -42,6 +43,7 @@ public class OllamaChatModel {
         JdkClientHttpRequestFactory requestFactory=new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
         requestFactory.setReadTimeout(timeout);
+        this.metrics=metrics;
         this.client=builder.baseUrl(baseUrl).requestFactory(requestFactory).build();
         this.model=model;
         this.temperature=temperature;
@@ -82,6 +84,7 @@ public class OllamaChatModel {
                                 onToken.accept(token);
                             }
                             if (Boolean.TRUE.equals(chunk.done())) {
+                                metrics.generation(chunk.promptCount());
                                 if ("length".equals(chunk.doneReason())) throw new IllegalStateException("生成长度超限");
                                 return Boolean.TRUE;
                             }
@@ -113,7 +116,7 @@ public class OllamaChatModel {
     private record ChatRequest(String model, List<OllamaMessage> messages, boolean stream, boolean think,
                                @JsonProperty("keep_alive") String keepAlive, Options options) {}
     @JsonIgnoreProperties(ignoreUnknown=true)
-    private record OllamaStreamChunk(ResponseMessage message, Boolean done, @JsonProperty("done_reason") String doneReason, String error) {}
+    private record OllamaStreamChunk(ResponseMessage message, Boolean done, @JsonProperty("done_reason") String doneReason, String error, @JsonProperty("prompt_eval_count") Integer promptCount) {}
     @JsonIgnoreProperties(ignoreUnknown=true)
     private record ResponseMessage(String role, String content) {}
 }

@@ -68,10 +68,10 @@ function modelProxy(real) {
   return { server, calls, control, resume: gate.resolve }
 }
 
-export async function isolated(mode, test, { cache = true, suite = "rel01", upgrade = false, seedV10 } = {}) {
+export async function isolated(mode, test, { cache = true, suite = "rel01", upgrade = false, seedV10, retrieval } = {}) {
   assert.ok(['fixed', 'real'].includes(mode))
   assert.ok(process.env.JAVA_HOME, '请设置 JAVA_HOME 指向 JDK 21')
-  assert.match(suite,/^(rel0[1-5]|acl0[1-3])$/)
+  assert.match(suite,/^(rel0[1-5]|acl0[1-3]|ret0[1-7])$/)
   const run = suite + randomBytes(6).toString('hex')
   const password = randomBytes(16).toString('hex')
   const dir = mkdtempSync(resolve(tmpdir(), run))
@@ -144,6 +144,11 @@ export async function isolated(mode, test, { cache = true, suite = "rel01", upgr
       RABBITMQ_USERNAME:'verify', RABBITMQ_PASSWORD:password, APP_ADMIN_USERNAME:'verifyadmin',
       APP_ADMIN_PASSWORD:password, APP_KNOWLEDGE_STORAGE_LOCALROOT:resolve(dir,'objects'),
       OLLAMA_BASE_URL:url(proxy.server.address().port)
+    }
+    if (retrieval) {
+      assert.ok(['vector','hybrid','ranked'].includes(retrieval))
+      Object.assign(settings,{SPRING_PROFILES_ACTIVE:'synthetic-evaluation',RAG_RETRIEVAL_MODE:retrieval,
+        RAG_CITATION_FILTER_ENABLED:String(retrieval!=='vector')})
     }
     const gatewayJar='gateway/target/support-api-gateway-0.1.0.jar'
     if (upgrade) {

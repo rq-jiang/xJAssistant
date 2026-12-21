@@ -23,7 +23,7 @@ class RagAnswerProviderTest {
     private final OllamaChatModel model = mock(OllamaChatModel.class);
     private final RagAnswerCache cache = mock(RagAnswerCache.class);
     private final RagAnswerProvider provider = new RagAnswerProvider(
-            retriever, model, cache, new SimpleMeterRegistry());
+            retriever, model, cache, mock(com.acme.support.knowledge.retrieval.RetrievalMetrics.class), new SimpleMeterRegistry());
     private final float[] vector = {1f};
     private final List<AnswerCitation> sources = List.of(
             new AnswerCitation(UUID.randomUUID(), "差旅制度", "审批", 0, "审批权限", 0.9));
