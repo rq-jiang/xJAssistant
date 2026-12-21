@@ -4,16 +4,19 @@
 
 ## 当前交接
 
-- **最后核验点**　`04e9f36`，v1.2 需求和设计定稿。此前 `46f6e96`，v1.2 [V10 样本预检](versions/v1.2/preflight.md)。交付模板和完成条件见 `c33931d`。原核验点 `088cd65` 为 v1.2 [设计评审稿](versions/v1.2/design.md)。v1.1 [判分工具补验](versions/v1.1/verification.md) `966702b`。v1.0 业务基线为 `4ec3a78`，v1.0 验收记录 `4469124`。下次从核验点向后检查，含后续台账提交。
-- **当前状态**　2026-12-21 用户确认 [需求](versions/v1.1/requirements.md) 与 [概要设计](versions/v1.1/design.md) `455e6f2`，含 CR-01。REL-01、02、05 本地分项通过，REL-03 已测，CR-02 按用户决定延期。REL-04 已采样且重算一致，判分工具已补验，人工判分待完成，整版未验收、未发布。
+- **最后核验点**　`8bff096`，v1.2 [本地验收记录](versions/v1.2/verification.md)。`04e9f36`，v1.2 需求和设计定稿。此前 `46f6e96`，v1.2 [V10 样本预检](versions/v1.2/preflight.md)。交付模板和完成条件见 `c33931d`。原核验点 `088cd65` 为 v1.2 [设计评审稿](versions/v1.2/design.md)。v1.1 [判分工具补验](versions/v1.1/verification.md) `966702b`。v1.0 业务基线为 `4ec3a78`，v1.0 验收记录 `4469124`。下次从核验点向后检查，含后续台账提交。
+- **v1.2 状态**　2026-12-21 [组织权限与资料隔离](versions/v1.2/delivery.md)本地 8 项通过，未发布。模型使用固定响应，v1.1 独立验收仍阻塞发布。
+- **v1.1 状态**　2026-12-21 用户确认 [需求](versions/v1.1/requirements.md) 与 [概要设计](versions/v1.1/design.md) `455e6f2`，含 CR-01。REL-01、02、05 本地分项通过，REL-03 已测，CR-02 按用户决定延期。REL-04 已采样且重算一致，判分工具已补验，人工判分待完成，整版未验收、未发布。
 - **上一版**　2026-12-20 v1.0 [本地基线复验通过](versions/v1.0/retest.md)，尚未发布。18 项中 11 项实测通过，7 项结合故障或延迟注入通过。[复验摘录](versions/v1.0/retest-evidence.txt)与[首轮失败记录](versions/v1.0/verification.md)分开保存。
 - **后续观察**　小数点后换行可能影响金额理解，两个实例并发初始化同一管理员会触发唯一约束，窄屏管理页需经问答侧栏退出。见[复验报告末节](versions/v1.0/retest.md)。三项均未变更现有约定。
-- **下一项**　[复核 71 组回答](versions/v1.1/review.html)，导出 review.json 后按[复跑说明](../verification/v1.1/README.md)重新计算[报告](versions/v1.1/baseline.md)。并行推进 v1.2 ACL-01。
+- **下一项**　[复核 71 组回答](versions/v1.1/review.html)，导出 review.json 后按[复跑说明](../verification/v1.1/README.md)重新计算[报告](versions/v1.1/baseline.md)。核对 v1.1 结论和对 v1.2 的影响，涉及两版的问题需同步回归。
 
 - **REL-04 复核准备**　`7f1bd2b` [人工复核索引](versions/v1.1/verification.md#rel-04-人工复核索引)。离线重算后报告、判分明细、复核页逐字节一致。71 组对应 162 条追踪记录，仍须人工确认语义。
 - **ACL-01～03 依赖准备**　`46f6e96` 隔离 PostgreSQL 17 按 V1～V10 SQL 建库，两租户合成记录写入通过。未运行 V11 或应用鉴权。开工条件按下方 CR-01 更新。
 
 ## 版本交付说明书
+
+v1.2 [交付说明书](versions/v1.2/delivery.md) `8bff096`，含本版实际界面和隔离验收结果。
 
 2026-12-21 起，每版进入开发时建立[交付说明书](versions/delivery-template.md)，随验收与发布更新。按[完成条件](roadmap.md#release)核对。此次补档未改变原验收和发布状态。
 
@@ -32,7 +35,7 @@
 |---|---|---|---|---|---|
 | v1.0 | 2026-12-20 | 2026-12-27 | 2026-12-20 | — | 原估 8～12 小时，首轮失败后修复与复验另估 4～6 小时。提前完成本地验收，无独立工时记录，暂不调整后续预测 |
 | v1.1 | 2026-12-20 | 2027-02-14 | — | — | 原估 30～42 小时，REL-05 新增 36～54，合计 66～96。按 7 周预测，区间 02-07 至 02-21，尚无可核实工时 |
-| v1.2 | 2026-12-21 | 2027-03-14 | — | — | 授权规则与历史迁移 |
+| v1.2 | 2026-12-21 | 2027-03-14 | 2026-12-21 | — | 并行提前开工和本地验收，无独立工时记录，未发布 |
 | v1.3 | — | 2027-04-11 | — | — | 质量门槛和调优轮数 |
 | v1.4 | — | 2027-05-02 | — | — | 备用模型环境 |
 | v2.0 | — | 2027-06-06 | — | — | 订单和物流联调 |
@@ -47,7 +50,7 @@
 |---|---|---|---|
 | [v1.0](02-requirements.md) | 已验收，未发布 | [03 概要设计](03-design.md)，`d6df54d`、`67576e9` | [首轮](versions/v1.0/verification.md) → [复验通过](versions/v1.0/retest.md) |
 | [v1.1](versions/v1.1/requirements.md) | 需求定稿 | [概要设计定稿](versions/v1.1/design.md) `455e6f2` | [REL-01、02 分项通过](versions/v1.1/verification.md)，REL-03 已测有反例，REL-05 本地通过，REL-04 待人工判分 |
-| [v1.2](versions/v1.2/requirements.md) | 需求定稿 | [设计定稿](versions/v1.2/design.md) `04e9f36` | [交付说明书](versions/v1.2/delivery.md)，开发中 |
+| [v1.2](versions/v1.2/requirements.md) | 需求定稿 | [设计定稿](versions/v1.2/design.md) `04e9f36` | [交付说明书](versions/v1.2/delivery.md)，本地验收通过，未发布 |
 | [v1.3](versions/v1.3/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
 | [v1.4](versions/v1.4/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
 | [v2.0](versions/v2.0/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
@@ -105,7 +108,7 @@ git show --stat 127d60f
 | v1.1 / REL-05 | 分项通过 | 定稿 `455e6f2` | `6837b8b`、`39f0155`、`22fc1b4`、`d4c4e70` | [历史、告警及双租户核对](versions/v1.1/verification.md) | `59eea4c`、`a4027a1`、`f2b1a71` 升级、故障和回退通过 |
 | v1.1 / REL-04 | 已采样 | 定稿 `455e6f2` | `4c601f6`、`059a3cf`、`e9a4351`、`9676b72`、`a87a79b` | [复跑说明](../verification/v1.1/README.md) | `de4677c` 分组重算一致，待人工判分 |
 | v1.1 / REL-04 补验 | 工具通过 | `455e6f2` | `49162dc`、`d880385`、`755ff51` | `966702b` 临时评分重算与浏览器导入导出通过，正式记录仍为 71 组待判 | 人工复核 |
-| v1.2 / ACL-01～03 | 开发中 | `04e9f36` | 无 | 核对三个编号、八个场景、相对链接及 git diff --check。没有业务验收证据 | 待评审 |
+| v1.2 / ACL-01～03 | 本地验收 | `04e9f36` | 后端 `3224ffb`、`85d6a40`、`9d2cd75`，前端 `4c0cb86`，测试 `6a650fe`、`50665eb` | [八项验证及回退](versions/v1.2/verification.md) `8bff096`，Java 33 项、npm 7 个入口、Chrome、V10 恢复及前版关键回归 | 本地通过，未发布 |
 
 <a id="changes"></a>
 
