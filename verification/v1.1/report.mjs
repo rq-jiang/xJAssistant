@@ -9,6 +9,7 @@ const [warm,reuse,cold]=process.argv.slice(2)
 const file=name=>resolve(folder,name)
 const reviewFile=file('review.json')
 const ratings=existsSync(reviewFile) ? JSON.parse(readFileSync(reviewFile,'utf8')) : {}
+assert.ok(ratings && typeof ratings==='object' && !Array.isArray(ratings),'判分文件应为按复核编号索引的对象')
 const env=name=>JSON.parse(readFileSync(file('evidence/'+name+'.jsonl'),'utf8').split('\n')[0])
 const machine=env('warm-'+warm)
 const current=[warm,reuse,cold].join('/')==='rel042dcf7ea4e67a/rel040b9ca967f626/rel04457fb7bfd1a2'
@@ -33,10 +34,14 @@ function review(sample,row,map) {
     allowed:sample.evidence,reason:sample.reason}
   const key=createHash('sha256').update(JSON.stringify(item)).digest('hex').slice(0,16)
   const grade=ratings[key]
-  if (grade) {
+  if (Object.hasOwn(ratings,key)) {
+    assert.ok(grade && typeof grade.reason==="string",key)
     assert.ok(grade.reason?.trim() && Number.isInteger(grade.facts) && grade.facts>=0 &&
       Number.isInteger(grade.supported) && grade.supported>=0 && grade.supported<=grade.facts &&
-      typeof grade.correct==='boolean' && typeof grade.refused==='boolean')
+      typeof grade.correct==='boolean' && typeof grade.refused==='boolean',key)
+    for (const field of ['missing','prohibited'])
+      assert.ok(grade[field]===undefined || typeof grade[field]==='boolean',key)
+    assert.ok(!grade.correct || (!grade.missing && !grade.prohibited && grade.refused===sample.refuse),key)
   }
   reviews[key] ??= {...item,traces:[],grade:grade ?? null}
   reviews[key].traces.push(row.trace)
@@ -95,6 +100,14 @@ function report(group,name) {
     const sum=k=>answered.reduce((a,r)=>a+r.grade[k],0)
     lines.push('','引用支持率 '+(answered.every(r=>r.grade)?ratio(sum('supported'),sum('facts')):'待人工逐条核对事实与来源')+'。')
     lines.push('无依据拒答率 '+(unknown.every(r=>r.error||r.grade)?ratio(unknown.filter(r=>r.grade?.refused && r.grade.correct).length,unknown.length):'待人工核对 '+unknown.length+' 次，失败也保留在分母')+'。')
+    lines.push('','| 人工判分项 | 已确认次数 | 已判 / 可判 |','|---|---:|---:|')
+    for (const [label,key] of [['应答题误拒','refused'],['缺失必需要点','missing'],['出现禁止结论','prohibited']]) {
+      const graded=answered.filter(r=>typeof r.grade?.[key]==='boolean')
+      lines.push('| '+label+' | '+(graded.length ? graded.filter(r=>r.grade[key]).length : '待判')+' | '+graded.length+' / '+answered.length+' |')
+    }
+    const noEvidence=unknown.filter(r=>!r.error && r.path==='noEvidence').length
+    const generated=unknown.filter(r=>!r.error && r.path==='generation').length
+    lines.push('','应拒答题中，检索为空 '+noEvidence+' 次，进入生成 '+generated+' 次。后者是否主动拒答以人工判分为准。')
     const flags=answered.filter(r=>r.sample.required.some(k=>!r.text.includes(k)) ||
       !/\[\d+\]/.test(r.text) || [...r.text.matchAll(/\[(\d+)\]/g)].some(m=>+m[1]<1||+m[1]>r.refs.length))
     lines.push('','规则提示（必需要点未逐字出现、无编号或编号越界，仅供复核）共 '+flags.length+' 次。'+flags.map(r=>r.id+' / '+r.round).join('，'))
@@ -112,7 +125,8 @@ function report(group,name) {
 report('warm',warm)
 report('reuse',reuse)
 report('cold',cold)
-const pending=Object.values(reviews).filter(v=>!v.grade)
+for (const key of Object.keys(ratings)) assert.ok(Object.hasOwn(reviews,key),'未知复核编号 '+key)
+const pending=Object.values(reviews).filter(v=>!v.grade || v.grade.missing===undefined || v.grade.prohibited===undefined)
 lines.push('## 人工复核','', '相同问题、前序回答、输出和引用按内容合并为 '+Object.keys(reviews).length+' 组，待判 '+pending.length+' 组。每组保留所有关联追踪号，统计仍逐轮计数。见[判分明细](review-items.json)。','')
 writeFileSync(file('baseline.md'),lines.join('\n'))
 writeFileSync(file('review-items.json'),JSON.stringify(reviews,null,2)+'\n')
