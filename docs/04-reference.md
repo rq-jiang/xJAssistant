@@ -132,6 +132,12 @@ V10 结构如下。接口字段采用驼峰命名，不返回 tenant_id、原始
 | diagnostic_alert | id、tenant_id、source、code、status、window_count、opened_at、updated_at、resolved_at。活动行按租户、来源、错误码部分唯一 |
 | diagnostic_coverage | id、instance_id、started_at、ended_at、state、dropped_count。仅内部使用，对外只给覆盖状态，不公开实例及其他租户数量 |
 
-## v1.2 授权接口（设计契约，开发中）
+<a id="acl-api"></a>
 
-租户取自已认证账号。/api/admin/access 下仅 ADMIN 可访问，读写集合带 revision。GET users 返回启用账号，GET subjects 返回部门、角色和成员。POST subjects 接收 type、name、revision。PUT subjects/{id}/members 接收 memberIds、revision。GET libraries/{id} 读取 visibility、subjectIds 和 revision，PUT 同路径整组替换，PUBLIC 使用空名单。GET audit 按时间和 ID 倒序翻页。并发旧版本返回 409 后重新加载，跨租户对象返回 404。[错误码与快照](versions/v1.2/design.md#ACL-01)
+## v1.2 授权接口
+
+租户取自已认证账号。/api/admin/access 下仅 ADMIN 可访问，组织与库授权读写使用租户级 revision。GET users 返回启用账号，GET subjects 返回部门、角色和成员。POST subjects 接收 type、name、revision。PUT subjects/{id}/members 接收 memberIds、revision。GET libraries/{id} 读取 visibility、subjectIds 和 revision，PUT 同路径整组替换，PUBLIC 使用空名单。GET audit 按时间和 ID 倒序翻页。并发旧版本返回 409 后重新加载，跨租户对象返回 404。[错误码与快照](versions/v1.2/design.md#ACL-01)
+
+主体类型为 DEPARTMENT 或 ROLE，库范围为 PUBLIC 或 RESTRICTED。GET users、subjects 返回 items 与 revision。新增主体返回 id 与 revision。替换操作返回 revision。同版本同内容不增版。GET audit 每次最多 50 条，返回 items 与 more，继续查询时将最后一条的 time 和 id 同时传给 beforeTime 和 beforeId。before、after 为 JSON 文本。审计仅包含本租户的操作，追踪字段为 trace_id。
+
+问答与会话端点维持原结构。无可读库时直接返回无依据答复。授权查询失败返回 503，不以公开权限降级。已撤权的受限会话在服务端替换标题、隐藏相关消息及引用。
