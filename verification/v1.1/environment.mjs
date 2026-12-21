@@ -216,7 +216,14 @@ export async function isolated(mode, test, { cache = true, suite = "rel01", upgr
       compose('exec','-T','db','pg_restore','--exit-on-error','-U','verify','-d','restored_acl','/tmp/v10.dump')
       return query=>compose('exec','-T','db','psql','-U','verify','-d','restored_acl','-Atc',query)
     }
-    await test({ restoreV10, gateway, password, sql, proxy, mode, shortGateway, broker, rabbit, dir, run,
+    async function restoreVector() {
+      assert.equal(retrieval,'ranked')
+      await stop(children.at(-1))
+      await stop(children.at(-2))
+      const server=await start('vector',jar,{...settings,RAG_RETRIEVAL_MODE:'vector',RAG_CITATION_FILTER_ENABLED:'false'})
+      return start('vector-gateway',gatewayJar,{GATEWAY_PORT:'0',CHAT_API_URL:server})
+    }
+    await test({ restoreVector, restoreV10, gateway, password, sql, proxy, mode, shortGateway, broker, rabbit, dir, run,
       rollback, databaseUrl:settings.DATABASE_URL })
   } finally {
     proxy.resume()
