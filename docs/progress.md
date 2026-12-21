@@ -4,11 +4,20 @@
 
 ## 当前交接
 
-- **最后核验点**　`088cd65`，v1.2 [设计评审稿](versions/v1.2/design.md)。v1.1 [判分工具补验](versions/v1.1/verification.md) `966702b`。v1.0 业务基线为 `4ec3a78`，v1.0 验收记录 `4469124`。下次从核验点向后检查，含后续台账提交。
+- **最后核验点**　`c33931d`，统一交付模板和完成条件。原核验点 `088cd65` 为 v1.2 [设计评审稿](versions/v1.2/design.md)。v1.1 [判分工具补验](versions/v1.1/verification.md) `966702b`。v1.0 业务基线为 `4ec3a78`，v1.0 验收记录 `4469124`。下次从核验点向后检查，含后续台账提交。
 - **当前状态**　2026-12-21 用户确认 [需求](versions/v1.1/requirements.md) 与 [概要设计](versions/v1.1/design.md) `455e6f2`，含 CR-01。REL-01、02、05 本地分项通过，REL-03 已测，CR-02 按用户决定延期。REL-04 已采样且重算一致，判分工具已补验，人工判分待完成，整版未验收、未发布。
 - **上一版**　2026-12-20 v1.0 [本地基线复验通过](versions/v1.0/retest.md)，尚未发布。18 项中 11 项实测通过，7 项结合故障或延迟注入通过。[复验摘录](versions/v1.0/retest-evidence.txt)与[首轮失败记录](versions/v1.0/verification.md)分开保存。
 - **后续观察**　小数点后换行可能影响金额理解，两个实例并发初始化同一管理员会触发唯一约束，窄屏管理页需经问答侧栏退出。见[复验报告末节](versions/v1.0/retest.md)。三项均未变更现有约定。
 - **下一项**　[复核 71 组回答](versions/v1.1/review.html)，导出 review.json 后按[复跑说明](../verification/v1.1/README.md)重新计算[报告](versions/v1.1/baseline.md)。v1.2 先核对授权粒度与新库默认可见性，尚未定稿。
+
+## 版本交付说明书
+
+2026-12-21 起，每版进入开发时建立[交付说明书](versions/delivery-template.md)，随验收与发布更新。按[完成条件](roadmap.md#release)核对。此次补档未改变原验收和发布状态。
+
+| 版本入口 | 文档提交 | 补拍检查（Chrome 159，隔离环境，固定响应） |
+|---|---|---|
+| [v1.0](versions/v1.0/delivery.md) | `8980e48` | 导出 `4ec3a78`，临时接入 `node frontend/test/rel01.mjs 01-A fixed`，刷新后消息和引用核对通过 |
+| [v1.1](versions/v1.1/delivery.md) | `10e1ee8` | `node frontend/test/diagnostics.mjs 05` 临时增加截图，首次等待告警超时，复跑通过。REL-04 仍待人工判分 |
 
 <a id="tracking"></a>
 
