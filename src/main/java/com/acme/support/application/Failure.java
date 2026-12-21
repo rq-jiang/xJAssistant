@@ -15,6 +15,13 @@ public record Failure(int status, String code, String message, boolean retryable
     public static Failure classify(Throwable ex) {
         if (Thread.currentThread().isInterrupted())
             return new Failure(499,"CHAT_CANCELLED","回答已中止。",true);
+        if (ex instanceof com.acme.support.access.AccessService.Denied denied)
+            return switch (denied.status) {
+                case 403 -> new Failure(403,"ACCESS_DENIED","无权执行该操作。",false);
+                case 404 -> new Failure(404,"ACCESS_NOT_FOUND","授权对象不存在。",false);
+                case 409 -> new Failure(409,"ACCESS_CONFLICT","授权已更新，请刷新后重试。",false);
+                default -> new Failure(400,"ACCESS_INVALID","请检查授权配置。",false);
+            };
         if (ex instanceof AuthService.AuthException)
             return new Failure(401, "AUTHENTICATION_FAILED", ex.getMessage(), false);
         if (ex instanceof KnowledgeAdminService.KnowledgeInputException)

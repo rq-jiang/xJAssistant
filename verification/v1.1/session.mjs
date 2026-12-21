@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { until } from './environment.mjs'
 
-export async function clients({ gateway, password }, suffix='') {
+export async function clients({ gateway, password }, suffix='', restricted=false) {
   async function api(path, token, data, status = 200) {
     const form = data instanceof FormData
     const response = await fetch(gateway + '/api' + path, {
@@ -19,6 +19,15 @@ export async function clients({ gateway, password }, suffix='') {
   const other = await register('verifybob'+suffix)
   const base = '/admin/knowledge-bases'
   const kb = await api(base,admin,{ name:'测试制度'+suffix },201)
+  if (!restricted) {
+    // REL suites exercise shared material. V11 requires an explicit public grant.
+    const path='/admin/access/libraries/'+kb.id
+    const { revision }=await api(path,admin)
+    const response=await fetch(gateway+'/api'+path,{method:'PUT',
+      headers:{Authorization:'Bearer '+admin,'Content-Type':'application/json'},
+      body:JSON.stringify({revision,visibility:'PUBLIC',subjectIds:[]})})
+    assert.equal(response.status,200)
+  }
   const docs = base + '/' + kb.id + '/documents'
   const upload = (text, docId) => {
     const form = new FormData()

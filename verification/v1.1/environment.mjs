@@ -68,10 +68,10 @@ function modelProxy(real) {
   return { server, calls, control, resume: gate.resolve }
 }
 
-export async function isolated(mode, test, { cache = true, suite = "rel01", upgrade = false } = {}) {
+export async function isolated(mode, test, { cache = true, suite = "rel01", upgrade = false, seedV10 } = {}) {
   assert.ok(['fixed', 'real'].includes(mode))
   assert.ok(process.env.JAVA_HOME, '请设置 JAVA_HOME 指向 JDK 21')
-  assert.match(suite,/^rel0[1-5]$/)
+  assert.match(suite,/^(rel0[1-5]|acl0[1-3])$/)
   const run = suite + randomBytes(6).toString('hex')
   const password = randomBytes(16).toString('hex')
   const dir = mkdtempSync(resolve(tmpdir(), run))
@@ -161,8 +161,14 @@ export async function isolated(mode, test, { cache = true, suite = "rel01", upgr
       settings.APP_ADMIN_USERNAME=''
       settings.APP_ADMIN_PASSWORD=''
     }
+    if (seedV10) {
+      await start('schema10',jar,{...settings,SPRING_FLYWAY_TARGET:'10'})
+      assert.equal(sql('select count(*) from flyway_schema_history where success'),'10')
+      await stop(children.at(-1))
+      seedV10(sql)
+    }
     const app = await start('app',jar,settings)
-    assert.equal(sql('select count(*) from flyway_schema_history where success'), '10')
+    assert.equal(sql('select count(*) from flyway_schema_history where success'), '11')
     await until(() => readFileSync(resolve(dir,'app.log'),'utf8').includes('ingestion consumer started'))
     const gateway = await start('gateway','gateway/target/support-api-gateway-0.1.0.jar',{
       GATEWAY_PORT:'0', CHAT_API_URL:app

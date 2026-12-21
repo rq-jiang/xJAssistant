@@ -33,7 +33,13 @@ public class KnowledgeAdminService {
         this.knowledgeRevisions=knowledgeRevisions; this.maxFileSize=maxFileSize;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.acme.support.access.AccessService access;
+
+    @org.springframework.transaction.annotation.Transactional
     public KnowledgeBaseView createKnowledgeBase(UUID tenantId, UUID userId, String name, String description) {
+        var actor=new com.acme.support.access.AccessService.Actor(tenantId,userId);
+        access.lock(actor,null);
         String normalized=name.trim();
         if (normalized.isBlank()) throw new KnowledgeInputException("知识库名称不能为空");
         UUID id=UUID.randomUUID(); Instant now=Instant.now();
@@ -46,6 +52,7 @@ public class KnowledgeAdminService {
         } catch (org.springframework.dao.DuplicateKeyException ex) {
             throw new KnowledgeInputException("该知识库名称已存在");
         }
+        access.audit(actor,"CREATE_LIBRARY",id,java.util.Map.of(),java.util.Map.of("visibility","RESTRICTED"));
         return new KnowledgeBaseView(id, normalized, description, now, now);
     }
 
