@@ -6,7 +6,7 @@ import { isolated } from '../../verification/v1.1/environment.mjs'
 import { clients } from '../../verification/v1.1/session.mjs'
 
 async function verify(env) {
-  const {api,admin,user,docs,upload,wait,publish,ask}=await clients(env,'',true)
+  const {api,admin,user,docs,upload,wait,publish,ask}=await clients(env,'',{publishToTenant:false})
   const server=await createServer({root:resolve(import.meta.dirname,'..'),
     server:{host:'127.0.0.1',port:0,proxy:{'/api':env.gateway}}})
   let browser
