@@ -4,12 +4,12 @@
 
 ## 当前交接
 
-- **最后核验点**　`5f35d2f`，v1.3 定稿。此前 `4c7eed3`，v1.3 设计评审稿，需求评审稿 `62414f7`。此前 `b904bc6`，v1.2 前版验收依赖解除。v1.1 评分 `f4deeb7`、本地验收 `851d265`。此前 `e50cb9a`，v1.3 检索优化需求草案。此前 `33cfdfb`，v1.1 离线判分页。此前 `8bff096`，v1.2 [本地验收记录](versions/v1.2/verification.md)。`04e9f36`，v1.2 需求和设计定稿。此前 `46f6e96`，v1.2 [V10 样本预检](versions/v1.2/preflight.md)。交付模板和完成条件见 `c33931d`。原核验点 `088cd65` 为 v1.2 [设计评审稿](versions/v1.2/design.md)。v1.1 [判分工具补验](versions/v1.1/verification.md) `966702b`。v1.0 业务基线为 `4ec3a78`，v1.0 验收记录 `4469124`。下次从核验点向后检查，含后续台账提交。
+- **最后核验点**　`8ef321f`，v1.3 首轮对照未通过。此前 `5f35d2f`，v1.3 定稿。此前 `4c7eed3`，v1.3 设计评审稿，需求评审稿 `62414f7`。此前 `b904bc6`，v1.2 前版验收依赖解除。v1.1 评分 `f4deeb7`、本地验收 `851d265`。此前 `e50cb9a`，v1.3 检索优化需求草案。此前 `33cfdfb`，v1.1 离线判分页。此前 `8bff096`，v1.2 [本地验收记录](versions/v1.2/verification.md)。`04e9f36`，v1.2 需求和设计定稿。此前 `46f6e96`，v1.2 [V10 样本预检](versions/v1.2/preflight.md)。交付模板和完成条件见 `c33931d`。原核验点 `088cd65` 为 v1.2 [设计评审稿](versions/v1.2/design.md)。v1.1 [判分工具补验](versions/v1.1/verification.md) `966702b`。v1.0 业务基线为 `4ec3a78`，v1.0 验收记录 `4469124`。下次从核验点向后检查，含后续台账提交。
 - **v1.2 状态**　2026-12-21 [组织权限与资料隔离](versions/v1.2/delivery.md)本地 8 项通过，未发布。模型使用固定响应，v1.1 独立验收条件已满足。
 - **v1.1 状态**　2026-12-21 [本地整版验收通过](versions/v1.1/verification.md#acceptance)，未发布。定稿 `455e6f2`，REL-04 人工确认 71/71，两次重算一致。REL-03 金额误答保留，CR-02 延期。
 - **上一版**　2026-12-20 v1.0 [本地基线复验通过](versions/v1.0/retest.md)，尚未发布。18 项中 11 项实测通过，7 项结合故障或延迟注入通过。[复验摘录](versions/v1.0/retest-evidence.txt)与[首轮失败记录](versions/v1.0/verification.md)分开保存。
 - **后续观察**　小数点后换行可能影响金额理解，两个实例并发初始化同一管理员会触发唯一约束，窄屏管理页需经问答侧栏退出。见[复验报告末节](versions/v1.0/retest.md)。三项均未变更现有约定。
-- **下一项**　用户已确认 [v1.3 需求](versions/v1.3/requirements.md#decisions)和[设计与工期](versions/v1.3/design.md#plan)。开始 RET-01～07，先建隔离样本和检索路径。两版发布另行安排。
+- **下一项**　v1.3 [首轮验收](versions/v1.3/verification.md) 未通过，保留默认向量与关闭引用过滤。待决定 [CR-01](versions/v1.3/changes.md)。禁止在已揭盲保留集上继续调参。人工评分尚未完成。
 
 - **REL-04 复核准备**　`7b5a26c`、`33cfdfb` 提供预判。正式采用用户[导出文件](versions/v1.1/review.json)，71 组对应 162 条唯一追踪记录。[质量报告](versions/v1.1/baseline.md)按原标准重算，未改原始样本。
 - **ACL-01～03 依赖准备**　`46f6e96` 隔离 PostgreSQL 17 按 V1～V10 SQL 建库，两租户合成记录写入通过。未运行 V11 或应用鉴权。开工条件按下方 CR-01 更新。
@@ -51,7 +51,7 @@ v1.2 [交付说明书](versions/v1.2/delivery.md) `8bff096`，含本版实际界
 | [v1.0](02-requirements.md) | 已验收，未发布 | [03 概要设计](03-design.md)，`d6df54d`、`67576e9` | [首轮](versions/v1.0/verification.md) → [复验通过](versions/v1.0/retest.md) |
 | [v1.1](versions/v1.1/requirements.md) | 需求定稿 | [概要设计定稿](versions/v1.1/design.md) `455e6f2` | [REL-01、02 分项通过](versions/v1.1/verification.md)，REL-03 已测有反例，REL-05 本地通过，REL-04 人工判分完成，本地验收通过，未发布 |
 | [v1.2](versions/v1.2/requirements.md) | 需求定稿 | [设计定稿](versions/v1.2/design.md) `04e9f36` | [交付说明书](versions/v1.2/delivery.md)，本地验收通过，未发布 |
-| [v1.3](versions/v1.3/requirements.md) | 需求定稿 `5f35d2f` | [设计定稿](versions/v1.3/design.md) | [交付说明书](versions/v1.3/delivery.md)，开发中 |
+| [v1.3](versions/v1.3/requirements.md) | 需求定稿 `5f35d2f` | [设计定稿](versions/v1.3/design.md) | [交付说明书](versions/v1.3/delivery.md)，首轮未通过 |
 | [v1.4](versions/v1.4/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
 | [v2.0](versions/v2.0/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
 | [v2.1](versions/v2.1/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
@@ -136,6 +136,10 @@ git show --stat 127d60f
 
 
 2026-12-21 用户确认评审方案及工期。按 `5f35d2f` 开发，保留集独立审核后才揭盲，真实对照单列。
+
+### v1.3 首轮验收与待决变更
+
+2026-12-21。版本引用与展示 `9ad5dd6`、`91c4a64`、`5d31ca6`。保留集 `e9ce832`、`1eb879e`，用户核准封存 `9d860ca`。双路检索与计量 `21492e8`，调优与冻结 `46bc94b`。验证工具 `7c7e7db`、`aed11f3`。证据与交付 `8ef321f`。41 项后端测试、权限与 Chrome、故障与回退验证通过。360 个真实目标轮双重算一致，保留集必要依据仅保留 57/60，调优集 Precision@6 降至 96/540。214 组人工复核待完成。初估 60～84 小时，原条件目标 2027-02-21，第二轮若获批另估 18～28 小时，实际工时无法核实，未验收、未发布。
 
 ### v1.3 检索优化评审与重估
 
