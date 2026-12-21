@@ -24,6 +24,10 @@ async function verify(env) {
   const foreign=uid('verifybob')
   sql("update app_user set tenant_id=gen_random_uuid() where username='verifybob'")
   assert.ok(!(await get('/users')).items.some(x=>x.id===foreign))
+  sql("update app_user set role='ADMIN' where username='verifybob'")
+  const external=(await api('/auth/login',null,{username:'verifybob',password:env.password})).accessToken
+  await get(lib,external,404)
+  assert.deepEqual((await get('/audit',external)).items,[])
   const post=(type,name,revision)=>api(root+'/subjects',admin,{type,name,revision})
   const put=async (path,body,status=200,who=admin)=>{
     const response=await fetch(gateway+'/api'+root+path,{method:'PUT',
@@ -145,6 +149,17 @@ async function verify(env) {
     await api('/sessions',user,undefined,503)
     assert.equal(proxy.calls.chat,calls)
   } finally { sql('ALTER TABLE access_member_unavailable RENAME TO access_member') }
-  console.log('concurrent update, multi-library history, prompt, partial restore, outage PASS')
+  sql("update app_user set role='USER' where username='verifyadmin'")
+  await get('/users',admin,403)
+  await api('/admin/knowledge-bases',admin,undefined,403)
+  await api('/admin/diagnostics/alerts',admin,undefined,403)
+  console.log('concurrent update, multi-library history, prompt, partial restore, outage, demotion PASS')
+  const restored=await env.restoreV10()
+  assert.equal(restored('select count(*) from flyway_schema_history where success'),'10')
+  assert.equal(restored("select id from knowledge_base where name='legacy'"),old.split('/').at(-1))
+  assert.equal(restored('select count(*) from knowledge_base'),'1')
+  assert.equal(restored("select to_regclass('public.access_audit') is null"),'t')
+  assert.ok(Number(sql('select count(*) from access_audit'))>0)
+  console.log('isolated V10 restore and V11 audit preservation PASS')
 }
 await isolated('fixed',verify,{suite:'acl01',seedV10})

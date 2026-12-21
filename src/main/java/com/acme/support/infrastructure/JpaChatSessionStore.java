@@ -58,7 +58,10 @@ public class JpaChatSessionStore implements ChatSessionStore {
     }
 
     private List<AnswerCitation> citations(String json) {
-        try { return objectMapper.readValue(json, new TypeReference<>() {}); }
-        catch (java.io.IOException ex) { throw new IllegalStateException("无法读取回答引用来源", ex); }
+        try {
+            List<AnswerCitation> result=objectMapper.readValue(json, new TypeReference<>() {});
+            return result==null || result.stream().anyMatch(java.util.Objects::isNull) ? List.of() : result;
+        }
+        catch (java.io.IOException ex) { return List.of(); }
     }
 }

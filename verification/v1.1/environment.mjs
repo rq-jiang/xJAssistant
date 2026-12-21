@@ -166,6 +166,7 @@ export async function isolated(mode, test, { cache = true, suite = "rel01", upgr
       assert.equal(sql('select count(*) from flyway_schema_history where success'),'10')
       await stop(children.at(-1))
       seedV10(sql)
+      compose('exec','-T','db','pg_dump','-U','verify','-Fc','-f','/tmp/v10.dump','verify')
     }
     const app = await start('app',jar,settings)
     assert.equal(sql('select count(*) from flyway_schema_history where success'), '11')
@@ -201,7 +202,16 @@ export async function isolated(mode, test, { cache = true, suite = "rel01", upgr
       const server=await start('rollback',process.env.REL05_V9_JAR,settings)
       return start('rollback-gateway',gatewayJar,{GATEWAY_PORT:'0',CHAT_API_URL:server})
     }
-    await test({ gateway, password, sql, proxy, mode, shortGateway, broker, rabbit, dir, run,
+    async function restoreV10() {
+      assert.ok(seedV10)
+      // Isolate the restored schema from the V11 service, never connect an old reader to V11.
+      await stop(children.at(-1))
+      await stop(children.at(-2))
+      compose('exec','-T','db','createdb','-U','verify','restored_acl')
+      compose('exec','-T','db','pg_restore','--exit-on-error','-U','verify','-d','restored_acl','/tmp/v10.dump')
+      return query=>compose('exec','-T','db','psql','-U','verify','-d','restored_acl','-Atc',query)
+    }
+    await test({ restoreV10, gateway, password, sql, proxy, mode, shortGateway, broker, rabbit, dir, run,
       rollback, databaseUrl:settings.DATABASE_URL })
   } finally {
     proxy.resume()
