@@ -139,7 +139,7 @@ public class ChatController {
 
     public record SendMessage(@NotBlank @Size(max = 4000) String content) {}
     public record MessageView(UUID id,String role,String content,Instant createdAt,List<AnswerCitation> citations,
-                              String failureCode,boolean unverifiedCitation) {}
+                              String failureCode, @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT) boolean unverifiedCitation) {}
     public record SessionView(UUID id,String title,Instant createdAt,Instant updatedAt,List<MessageView> messages) {}
 
     private SessionView view(ChatSession session) {
