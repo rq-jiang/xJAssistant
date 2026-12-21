@@ -1,4 +1,5 @@
 <script setup>
+import Access from './Access.vue'
 import Diagnostics from './Diagnostics.vue'
 import { computed, nextTick, onMounted, ref } from 'vue'
 
@@ -12,7 +13,7 @@ const historyOpen = ref(false)
 const token = ref(sessionStorage.getItem('support-chat-token') || '')
 const userRole = ref(sessionStorage.getItem('support-chat-role') || '')
 const diagnosticsEnabled = import.meta.env.VITE_DIAGNOSTICS_ENABLED !== 'false'
-const view = ref(location.pathname === '/knowledge' ? 'knowledge' :
+const view = ref(location.pathname === '/access' ? 'access' : location.pathname === '/knowledge' ? 'knowledge' :
   diagnosticsEnabled && location.pathname === '/diagnostics' ? 'diagnostics' : 'chat')
 const authMode = ref('login')
 const authForm = ref({ username: '', password: '' })
@@ -45,6 +46,10 @@ function documentStatusLabel(doc) {
 }
 
 function setView(next) {
+  if (next === 'chat' && token.value && view.value !== 'chat') {
+    location.replace('/')
+    return
+  }
   view.value = next
   history.replaceState({}, '', next === 'chat' ? '/' : '/' + next)
   error.value = ''
@@ -146,7 +151,7 @@ async function authenticate() {
     userRole.value = result.role
     sessionStorage.setItem('support-chat-token', token.value)
     sessionStorage.setItem('support-chat-role', userRole.value)
-    if (view.value === 'diagnostics') return
+    if (['access','diagnostics'].includes(view.value)) return
     if (view.value === 'knowledge') await loadKnowledgeBases()
     else {
       sessions.value = await api('/api/sessions')
@@ -422,7 +427,7 @@ function handleKeydown(event) {
 }
 
 onMounted(async () => {
-  if (!token.value || view.value === 'diagnostics') return
+  if (!token.value || ['access','diagnostics'].includes(view.value)) return
   if (view.value === 'knowledge') {
     if (userRole.value !== 'ADMIN') { logout(); return }
     try { await loadKnowledgeBases() } catch (e) { logout(e.message) }
@@ -455,11 +460,12 @@ onMounted(async () => {
         <button v-if="view !== 'chat'" class="auth-toggle" type="button" @click="setView('chat')">返回客服问答</button>
       </form>
     </section>
+    <Access v-else-if="view === 'access'" :api="api" @back="setView('chat')" @knowledge="setView('knowledge')" @logout="logout()" />
     <Diagnostics v-else-if="view === 'diagnostics'" :api="api" @back="setView('chat')" @logout="logout()" />
     <template v-else-if="view === 'knowledge'">
       <header class="topbar"><div class="conversation-name"><span class="brand-mark">K</span><span>知识库管理</span><span class="admin-badge">管理员</span></div><div class="topbar-actions"><button class="new-conversation" @click="setView('chat')">客服问答</button><button class="logout-button" @click="logout()">退出</button></div></header>
       <section class="knowledge-page">
-        <div class="knowledge-heading"><div><div class="welcome-kicker"><span></span> KNOWLEDGE CONSOLE</div><h1>企业知识库</h1><p>创建知识库并上传企业资料，查看每份文档的入库状态。</p></div><button class="primary-action" @click="creatingKnowledgeBase = !creatingKnowledgeBase">＋ 新建知识库</button></div>
+        <div class="knowledge-heading"><div><div class="welcome-kicker"><span></span> KNOWLEDGE CONSOLE</div><h1>企业知识库</h1><p>新库默认无人可读。发布后请到<a href="/access" @click.prevent="setView('access')">组织与权限</a>配置阅读范围。</p></div><button class="primary-action" @click="creatingKnowledgeBase = !creatingKnowledgeBase">＋ 新建知识库</button></div>
         <form v-if="creatingKnowledgeBase" class="knowledge-create" @submit.prevent="createKnowledgeBase"><label>知识库名称<input v-model="knowledgeForm.name" maxlength="120" placeholder="例如：产品与服务手册" required /></label><label>描述<textarea v-model="knowledgeForm.description" maxlength="2000" rows="2" placeholder="说明知识库适用的业务范围（选填）"></textarea></label><div class="form-actions"><button type="button" class="secondary-action" @click="creatingKnowledgeBase = false">取消</button><button class="primary-action" :disabled="knowledgeBusy">创建知识库</button></div></form>
         <div v-if="error" class="error-message" role="alert">{{ error }}</div>
         <div class="knowledge-layout">
@@ -482,6 +488,7 @@ onMounted(async () => {
         <div v-if="!sessions.length" class="history-empty">还没有历史会话</div>
       </nav>
       <div class="history-sidebar-footer">
+        <button v-if="userRole === 'ADMIN'" type="button" :disabled="busy" @click="setView('access'); historyOpen = false">组织与权限</button>
         <button v-if="diagnosticsEnabled && userRole === 'ADMIN'" type="button" :disabled="busy" @click="setView('diagnostics'); historyOpen = false">异常管理</button>
         <button v-if="userRole === 'ADMIN'" type="button" :disabled="busy" @click="setView('knowledge'); historyOpen = false">知识库管理</button>
         <button type="button" :disabled="busy" @click="logout()">退出登录</button>
