@@ -30,10 +30,36 @@ public class HistoryAccess {
         return result;
     }
 
+    private Map<UUID,UUID> versions(UUID tenant,List<ChatMessage> messages) {
+        var ids=messages.stream().flatMap(m->m.citations().stream()).map(AnswerCitation::chunkId)
+                .filter(Objects::nonNull).distinct().toArray();
+        Map<UUID,UUID> versions=new HashMap<>();
+        if (ids.length>0) db.query("""
+                SELECT c.id,c.document_version_id FROM knowledge_chunk c
+                JOIN knowledge_document_version v ON v.id=c.document_version_id
+                JOIN knowledge_document d ON d.id=v.document_id AND d.tenant_id=c.tenant_id
+                WHERE c.tenant_id=? AND c.id=ANY(?)
+                """,rs->{ versions.put(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class)); },
+                tenant,new SqlArrayValue("uuid",ids));
+        return versions;
+    }
+
+    private ChatMessage locate(ChatMessage message,Map<UUID,UUID> versions) {
+        if (message.citations().isEmpty()) return message;
+        List<AnswerCitation> result=new ArrayList<>();
+        for (var ref:message.citations()) {
+            String status=ref.documentVersionId()==null?"LEGACY":
+                    ref.documentVersionId().equals(versions.get(ref.chunkId()))?"EXACT":"UNAVAILABLE";
+            result.add(ref.located(result.size()+1,status));
+        }
+        return new ChatMessage(message.id(),message.role(),message.content(),message.createdAt(),result,message.failureCode());
+    }
+
     // Only the unmodified session is saved. Redactions are local to this request.
     public Projection project(ChatSession raw,AccessScope scope) {
         var messages=raw.messages();
         var docs=documents(scope.tenantId(),messages);
+        var versions=versions(scope.tenantId(),messages);
         Map<UUID,Set<UUID>> saved=new HashMap<>();
         if (!messages.isEmpty()) db.query("""
                 SELECT a.message_id,a.library_ids FROM chat_answer_scope a
@@ -64,7 +90,7 @@ public class HistoryAccess {
             var m=messages.get(i);
             if (i>=boundary) view.add(new ChatMessage(m.id(),m.role(),"内容因资料权限已隐藏",m.createdAt()));
             else {
-                view.add(m);
+                view.add(locate(m,versions));
                 if (m.failureCode()==null) context.add(m);
             }
         }
@@ -76,8 +102,8 @@ public class HistoryAccess {
     @Transactional
     public ChatSession saveAnswer(ChatSession raw,ChatMessage answer,Set<UUID> history,AccessScope scope) {
         var required=new HashSet<UUID>();
+        required.addAll(history);
         if (!answer.citations().isEmpty()) {
-            required.addAll(history);
             var docs=documents(scope.tenantId(),List.of(answer));
             for (var citation:answer.citations()) {
                 UUID id=docs.get(citation.documentId());

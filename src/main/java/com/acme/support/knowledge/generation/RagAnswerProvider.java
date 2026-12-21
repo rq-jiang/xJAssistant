@@ -22,7 +22,7 @@ public class RagAnswerProvider implements AnswerProvider {
     @org.springframework.beans.factory.annotation.Autowired
     private Diagnostics diagnostics;
     private static final String NO_EVIDENCE="知识库中暂时没有找到足够可靠的相关资料。请换个问法，或联系人工客服。";
-    private static final String PROMPT_VERSION="rag-answer-v1";
+    private static final String PROMPT_VERSION="rag-answer-v1.3-locations";
     private static final String CACHE_POLICY_VERSION = "numeric-bypass-v1";
     // Check before punctuation is stripped. Numeric questions must bypass semantic hits too.
     private static final Pattern NUMERIC_OR_MONEY = Pattern.compile(

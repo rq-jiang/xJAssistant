@@ -90,6 +90,10 @@ app:
       ttl: ${RAG_CACHE_TTL:168h}
       cleanup-interval: ${RAG_CACHE_CLEANUP_INTERVAL:3600000}
     retrieval:
+      mode: ${RAG_RETRIEVAL_MODE:vector}
+      max-chunks: ${RAG_CONTEXT_MAX_CHUNKS:6}
+      token-budget: ${RAG_CONTEXT_TOKEN_BUDGET:1200}
+      filter-citations: ${RAG_CITATION_FILTER_ENABLED:false}
       top-k: ${RAG_RETRIEVAL_TOP_K:6}
       min-score: ${RAG_RETRIEVAL_MIN_SCORE:0.35}
     generation:

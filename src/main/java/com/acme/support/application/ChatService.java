@@ -73,7 +73,7 @@ public class ChatService {
                 answer=answerProvider.stream(text,context,scope,onToken);
             }
             var reply=new ChatMessage(UUID.randomUUID(),ChatMessage.Role.ASSISTANT,answer.content(),Instant.now(),answer.citations());
-            ChatSession saved=history.saveAnswer(session,reply,projection.dependencies(),scope);
+            ChatSession saved=history.saveAnswer(session,reply,answer.usesHistory()?projection.dependencies():Set.of(),scope);
             metrics.timer("chat.answer","result","SUCCESS").record(System.nanoTime()-started,java.util.concurrent.TimeUnit.NANOSECONDS);
             return history.project(saved,scope).view();
         } catch (RuntimeException ex) {

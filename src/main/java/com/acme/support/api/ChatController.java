@@ -34,6 +34,8 @@ import java.util.UUID;
 public class ChatController {
     @org.springframework.beans.factory.annotation.Autowired
     private Diagnostics diagnostics;
+    @org.springframework.beans.factory.annotation.Value("${app.rag.retrieval.filter-citations:false}")
+    private boolean filterCitations;
     private static final Logger log=LoggerFactory.getLogger(ChatController.class);
     private final ChatService service;
     private final ThreadPoolTaskExecutor chatStreamExecutor;
@@ -44,11 +46,11 @@ public class ChatController {
         this.chatStreamExecutor=chatStreamExecutor;
     }
 
-    @GetMapping("/sessions") public List<SessionView> sessions(@AuthenticationPrincipal Jwt jwt) { return service.sessions(service.snapshot(userId(jwt),tenantId(jwt))).stream().map(SessionView::from).toList(); }
-    @PostMapping("/sessions") @ResponseStatus(HttpStatus.CREATED) public SessionView create(@AuthenticationPrincipal Jwt jwt) { return SessionView.from(service.create(userId(jwt), tenantId(jwt))); }
-    @GetMapping("/sessions/{id}") public SessionView get(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) { return SessionView.from(service.get(id, service.snapshot(userId(jwt),tenantId(jwt)))); }
+    @GetMapping("/sessions") public List<SessionView> sessions(@AuthenticationPrincipal Jwt jwt) { return service.sessions(service.snapshot(userId(jwt),tenantId(jwt))).stream().map(this::view).toList(); }
+    @PostMapping("/sessions") @ResponseStatus(HttpStatus.CREATED) public SessionView create(@AuthenticationPrincipal Jwt jwt) { return view(service.create(userId(jwt), tenantId(jwt))); }
+    @GetMapping("/sessions/{id}") public SessionView get(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) { return view(service.get(id, service.snapshot(userId(jwt),tenantId(jwt)))); }
     @PostMapping("/sessions/{id}/messages") public SessionView send(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody SendMessage request) {
-        return SessionView.from(service.send(id, userId(jwt), tenantId(jwt), request.content().trim()));
+        return view(service.send(id, userId(jwt), tenantId(jwt), request.content().trim()));
     }
     @PostMapping(value="/sessions/{id}/messages/stream", produces="text/event-stream")
     public SseEmitter stream(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody SendMessage request) {
@@ -72,7 +74,7 @@ public class ChatController {
                 });
                 if (ended.compareAndSet(false,true)) {
                     try {
-                        emitter.send(SseEmitter.event().name("done").data(SessionView.from(session)));
+                        emitter.send(SseEmitter.event().name("done").data(view(session)));
                     } finally {
                         emitter.complete();
                     }
@@ -136,10 +138,20 @@ public class ChatController {
     private UUID tenantId(Jwt jwt) { return UUID.fromString(jwt.getClaimAsString("tenant_id")); }
 
     public record SendMessage(@NotBlank @Size(max = 4000) String content) {}
-    public record MessageView(UUID id, String role, String content, Instant createdAt, List<AnswerCitation> citations, String failureCode) {
-        static MessageView from(ChatMessage message) { return new MessageView(message.id(), message.role().name().toLowerCase(), message.content(), message.createdAt(), message.citations(), message.failureCode()); }
+    public record MessageView(UUID id,String role,String content,Instant createdAt,List<AnswerCitation> citations,
+                              String failureCode,boolean unverifiedCitation) {}
+    public record SessionView(UUID id,String title,Instant createdAt,Instant updatedAt,List<MessageView> messages) {}
+
+    private SessionView view(ChatSession session) {
+        return new SessionView(session.id(),session.title(),session.createdAt(),session.updatedAt(),
+                session.messages().stream().map(this::messageView).toList());
     }
-    public record SessionView(UUID id, String title, Instant createdAt, Instant updatedAt, List<MessageView> messages) {
-        static SessionView from(ChatSession s) { return new SessionView(s.id(), s.title(), s.createdAt(), s.updatedAt(), s.messages().stream().map(MessageView::from).toList()); }
+
+    private MessageView messageView(ChatMessage m) {
+        var refs=filterCitations && m.role()==ChatMessage.Role.ASSISTANT
+                ? CitationProjection.from(m.content(),m.citations())
+                : new CitationProjection(m.citations(),false);
+        return new MessageView(m.id(),m.role().name().toLowerCase(java.util.Locale.ROOT),m.content(),
+                m.createdAt(),refs.items(),m.failureCode(),refs.invalid());
     }
 }

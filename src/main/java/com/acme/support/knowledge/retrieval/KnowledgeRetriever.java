@@ -37,8 +37,8 @@ public class KnowledgeRetriever {
     }
 
     public List<AnswerCitation> retrieve(String question, AccessScope scope, float[] vector) {
-        return jdbc.query("""
-                SELECT d.id AS document_id, d.title AS document_title, c.section_path,
+        var hits=jdbc.query("""
+                SELECT v.id AS version_id, c.id AS chunk_id, d.id AS document_id, d.title AS document_title, c.section_path,
                        c.chunk_index, c.content,
                        1 - (e.embedding <=> CAST(? AS vector)) AS score
                 FROM knowledge_chunk_embedding e
@@ -54,9 +54,11 @@ public class KnowledgeRetriever {
             String content=rs.getString("content");
             String excerpt=content.length()<=720 ? content : content.substring(0, 720)+"…";
             return new AnswerCitation(rs.getObject("document_id", UUID.class), rs.getString("document_title"),
-                    rs.getString("section_path"), rs.getInt("chunk_index"), excerpt, rs.getDouble("score"));
+                    rs.getString("section_path"), rs.getInt("chunk_index"), excerpt, rs.getDouble("score"),
+                    rs.getObject("version_id",UUID.class),rs.getObject("chunk_id",UUID.class),null,"EXACT");
         }, toPgVector(vector), embeddings.modelKey(), scope.tenantId(), scope.tenantId(), scope.ids(), toPgVector(vector), topK)
                 .stream().filter(hit -> hit.score() >= minScore).toList();
+        return java.util.stream.IntStream.range(0,hits.size()).mapToObj(i->hits.get(i).located(i+1,"EXACT")).toList();
     }
 
     private String toPgVector(float[] vector) {
