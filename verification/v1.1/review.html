@@ -31,19 +31,29 @@ label{display:block;margin-top:10px}input[type=number]{width:90px}textarea{width
 <label>有依据条数 <input id="supported" type="number" min="0" required></label>
 <label>整体符合标注 <select id="correct" required><option value="">请选择</option><option value="yes">是</option><option value="no">否</option></select></label>
 <label>是否拒答 <select id="refused" required><option value="">请选择</option><option value="yes">是</option><option value="no">否</option></select></label>
-<label>理由与缺失要点<textarea required id="reason" placeholder="列出结论、对应编号、缺失要点或不应出现的结论"></textarea></label>
+<label><input id="missing" type="checkbox"> 缺失必需要点</label>
+<label><input id="prohibited" type="checkbox"> 出现禁止结论</label>
+<label>判分理由<textarea required id="reason" placeholder="列出结论、对应编号、缺失要点或不应出现的结论"></textarea></label>
 <button class="primary">保存并继续</button>
 </form></aside></article></main>
 <script>
 const items=/*ITEMS*/{}
 const keys=Object.keys(items), $=id=>document.getElementById(id)
 let index=0
+function complete(g){return g && typeof g.missing==='boolean' && typeof g.prohibited==='boolean'}
+function valid(item,g){
+  return g && typeof g.reason==='string' && g.reason.trim() &&
+    Number.isInteger(g.facts) && Number.isInteger(g.supported) && g.supported>=0 && g.supported<=g.facts &&
+    typeof g.refused==='boolean' && typeof g.correct==='boolean' &&
+    ['missing','prohibited'].every(k=>g[k]===undefined || typeof g[k]==='boolean') &&
+    (!g.correct || (!g.missing && !g.prohibited && g.refused===Boolean(item.reason)))
+}
 function show(i){
   index=i
   const item=items[keys[i]], grade=item.grade
-  $('jump').replaceChildren(...keys.map((k,j)=>new Option((items[k].grade?'✓ ':'')+(j+1)+' · '+items[k].question,j)))
+  $('jump').replaceChildren(...keys.map((k,j)=>new Option((complete(items[k].grade)?'✓ ':'')+(j+1)+' · '+items[k].question,j)))
   $('jump').value=i
-  const count=keys.filter(k=>items[k].grade).length
+  const count=keys.filter(k=>complete(items[k].grade)).length
   $('status').textContent='已复核 '+count+' / '+keys.length+' 组'
   document.querySelector('progress').value=count/keys.length
   $('prev').disabled=!i
@@ -58,24 +68,31 @@ function show(i){
     return p
   }))
   $('traces').textContent=item.traces.join('\n')
+  for(const id of ['missing','prohibited']) $(id).checked=grade?.[id]??false
   for(const id of ['facts','supported','reason']) $(id).value=grade?.[id]??''
   for(const id of ['correct','refused']) $(id).value=grade?(grade[id]?'yes':'no'):''
 }
 $('jump').onchange=e=>show(Number(e.target.value))
 $('prev').onclick=()=>show(index-1)
 $('next').onclick=()=>show(index+1)
-$('todo').onclick=()=>{const n=keys.findIndex(k=>!items[k].grade);if(n>=0)show(n)}
+$('todo').onclick=()=>{const n=keys.findIndex(k=>!complete(items[k].grade));if(n>=0)show(n)}
 document.querySelector('form').onsubmit=e=>{
   e.preventDefault()
   const facts=Number($('facts').value),supported=Number($('supported').value),reason=$('reason').value.trim()
   if(supported>facts||!reason)return alert('请核对条数并填写判分理由')
-  items[keys[index]].grade={facts,supported,correct:$('correct').value==='yes',refused:$('refused').value==='yes',reason}
+  const grade={facts,supported,correct:$('correct').value==='yes',refused:$('refused').value==='yes',
+    missing:$('missing').checked,prohibited:$('prohibited').checked,reason}
+  if(!valid(items[keys[index]],grade))return alert('整体符合标注与拒答、要点或禁止结论的判断不一致')
+  items[keys[index]].grade=grade
   show(Math.min(index+1,keys.length-1))
   scrollTo(0,0)
 }
 $('upload').onchange=async e=>{
   try{
     const data=JSON.parse(await e.target.files[0].text())
+    if(!data || typeof data!=='object' || Array.isArray(data) ||
+      Object.entries(data).some(([k,g])=>!Object.hasOwn(items,k) || !valid(items[k],g)))
+      return alert('复核编号或评分无效，未修改已保存的判分')
     for(const k of keys)if(data[k])items[k].grade=data[k]
     show(index)
   }catch{alert('未能读取复核文件')}
