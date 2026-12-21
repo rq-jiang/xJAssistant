@@ -529,11 +529,15 @@ onMounted(async () => {
           <div v-if="message.role === 'assistant' && message.citations?.length" class="message-citations">
             <div class="citation-heading">参考资料</div>
             <div v-for="(citation, index) in message.citations" :key="`${citation.documentId}-${citation.chunkIndex}`" class="citation-item">
-              <strong>[{{ index + 1 }}] {{ citation.documentTitle }}</strong>
+              <strong>[{{ citation.sourceNumber ?? index + 1 }}] {{ citation.documentTitle }}</strong>
               <span v-if="citation.sectionPath">{{ citation.sectionPath }}</span>
+              <span v-if="citation.locationStatus === 'EXACT'">版本 {{ citation.documentVersionId }} · 片段 {{ citation.chunkIndex + 1 }}</span>
+              <span v-else-if="citation.locationStatus === 'UNAVAILABLE'">原片段已不可定位</span>
+              <span v-else>历史摘录 · 原版本未知</span>
               <small>{{ citation.excerpt }}</small>
             </div>
           </div>
+          <small v-if="message.unverifiedCitation" class="answer-failure">部分引用无法核实，请核对资料原文。</small>
           <div v-if="message.failureCode" class="answer-failure">
             {{ message.failureCode === 'CHAT_CANCELLED' ? '回答已中止' : '回答失败' }}
             <button type="button" :disabled="busy || !!draft" @click="draft = message.content; error = ''">重新编辑</button>
