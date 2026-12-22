@@ -1,0 +1,16 @@
+eligibility, chat, identity, edit, cancel, expiration and revision PASS
+two replicas, replay and inventory race PASS
+drop, timeout, persistence fault, old receipts, restart and read-only PASS
+Port 5173 is in use, trying another one...
+159.0.8154.113 edit, explicit confirmation and masked receipt PASS
+{ calls: 6, created: 5, lookups: 18 }
+[INFO] Tests run: 68, Failures: 0, Errors: 0, Skipped: 0
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5144.598042
+✓ built in 384ms
