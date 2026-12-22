@@ -1,0 +1,26 @@
+[INFO] Tests run: 67, Failures: 0, Errors: 0, Skipped: 0
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7231.710333
+policy, clarification, previous week, split shipment, refresh and read-only PASS
+ownership, unbound, no tracking, invalid, redirect, timeout and cache PASS
+SSE, login and tenant isolation, history masking, model and diagnostic isolation PASS
+{
+  run: 'aft01b5b7518dde17',
+  mode: 'fixed',
+  commit: '98f4c72671f64a77327c1772e7a128f061b68320',
+  system: '25.4.0',
+  memory: 17179869184,
+  node: 'v24.14.0'
+}
+[ 'pgvector/pgvector:1.0.0-pg17-trixie', 'rabbitmq:4.1-management' ]
+eligibility, chat, identity, edit, cancel, expiration and revision PASS
+two replicas, replay and inventory race PASS
+drop, timeout, persistence fault, old receipts, restart and read-only PASS
+159.0.8154.113 edit, explicit confirmation and masked receipt PASS
+{ calls: 6, created: 5, lookups: 18 }
