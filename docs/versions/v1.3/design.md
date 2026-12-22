@@ -1,5 +1,7 @@
 # v1.3 检索质量与证据概要设计
 
+[详细设计说明书](detailed-design.md) · [CR-01 第二轮待评审方案](detailed-design.md#round2)
+
 **2026-12-21 用户确认定稿。** 依据[需求](requirements.md)评审提交 `62414f7` 和范围决定 `e50cb9a`。参考 [v1.2 验收](../v1.2/verification.md)对应源码 `50665eb`、V11 及 [v1.1 人工验收](../v1.1/verification.md#acceptance) `851d265`。设计评审提交 `4c7eed3`，用户已确认方案与验收门槛。时间为估算。
 
 ## 方案摘要

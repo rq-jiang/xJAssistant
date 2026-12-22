@@ -1,5 +1,7 @@
 # v1.3 变更评审
 
+[详细设计说明书](detailed-design.md) · [CR-01 第二轮待评审方案](detailed-design.md#round2)
+
 ## CR-01 首轮质量不达标，待决定
 
 2026-12-21。[定稿门槛](requirements.md#evaluation)要求两个集合的重排 Precision@6 不下降，已命中的必要证据全部保留。[首轮证据](verification.md)显示调优集少 3 次补充命中，保留集丢失 3 次直接命中。两项都阻塞验收。继续使用向量默认配置，停止受影响的调参和发布。
