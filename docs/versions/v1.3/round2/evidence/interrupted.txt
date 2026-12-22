@@ -1,0 +1,4 @@
+RET_SCORE trace=b6fb6d78c1864e3d90aed397edd75cb2 details=3fb5bb7b-6468-49a7-bee1-42a8c9265d9e:0.632433446033827:1.0:0.0:1.0:0.8054059420179084:1:sent end
+RET_EVAL trace=b6fb6d78c1864e3d90aed397edd75cb2 path=ranked vector=3fb5bb7b-6468-49a7-bee1-42a8c9265d9e,28e96884-b980-4227-ae01-b5453bc67cdd,486a1962-4dac-4592-b74f-c1443fd1f96e,c97cf217-dc75-4df9-95e3-e5a9db9702f7,252fd85a-bb8f-45ec-b892-77c21d50aac0,997c8d3c-7c38-43d3-9816-119de2a30ebf,a409e790-2340-4c0f-ba57-9dc1f9978cbf,e04ee7db-304e-4c11-97ca-2f0e838ac6c9 lexical=3fb5bb7b-6468-49a7-bee1-42a8c9265d9e fused=3fb5bb7b-6468-49a7-bee1-42a8c9265d9e ranked=3fb5bb7b-6468-49a7-bee1-42a8c9265d9e sent=3fb5bb7b-6468-49a7-bee1-42a8c9265d9e end
+RET_INPUT trace=b6fb6d78c1864e3d90aed397edd75cb2 path=generation generation=1 unit=utf8_bytes system=543 history=97 query=18 evidence=115 end
+RET_USAGE trace=b6fb6d78c1864e3d90aed397edd75cb2 source=ollama promptTokens=230

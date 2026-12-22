@@ -43,3 +43,32 @@
 - [阶段结果与原始记录](round2/stages.md) 的两个完整批次与本机候选 JAR 的 SHA-256 一致。运行 `node verification/v1.3/round2/stages.mjs docs/versions/v1.3/round2/evidence/*9b440* docs/versions/v1.3/round2/evidence/reg*` 两次输出一致。60 目标轮请求错误及展示编号位置错配均为 0。调优集必要证据送模 30/30，旧集回归 20/20。hold-rewrite1 向量仍排 BX-17、BX-07，新路径重排 BX-07 第一，仅送该条，回答部门经理。未进行正式人工判分。
 - 旧集 hold-unknown2 虽拒答打车上限，却附带将 FE-01 的 1.5 万元误述为 5 万元。金额断行风险仍在，沿用 v1.1-CR-02 延期决定，不改切片，不用已揭盲题调参。两批无答案题仍送入 4 条无关片段。
 - 独立审核入口为[第二轮 24 题及标注](round2/holdout.md)。截至本次记录，未封存、未执行第二轮正式对照。审核后校验摘要并写入 round2/holdout.sha256，再运行 lock.mjs、run.mjs formal vector、run.mjs formal ranked、calibrate.mjs、report.mjs，各命令均在 verification/v1.3 下以 node 执行并追加 `--round2`。正式性能对照期间不并发其他负载。
+
+## 2026-12-22 CR-01 第二轮正式对照
+
+**检索与成本自动指标达标，整版待人工复核，未发布。** [第二轮报告](round2/report.md) · [逐轮明细](round2/details.json) · [审核页](round2/review.html)
+
+用户已独立核准[新 24 题](round2/holdout.md)。重新生成审核表与原件无差异，摘要 93bcc4a6…2219e7e8，`fb5ba03` 封存[配置与全文摘要](../../../verification/v1.3/round2/lock.json)。与回归批次构建、模型及参数一致。Darwin 25.4.0、16 GiB、JDK 21、Node v24.14.0、pgvector 1.0.0-pg17-trixie、RabbitMQ 4.1-management、Ollama 0.40.22，bge-m3:latest 和 qwen3.5:4b 预热驻留，单并发、禁用答案缓存。两组各 60 题三轮，每组额外预热 1 轮、追问前置 30 轮。
+
+以下为本次运行记录，在仓库根目录执行。封存及推理仅记录历史，离线复算只运行 report 命令。
+
+```sh
+node verification/v1.3/lock.mjs --round2
+node verification/v1.3/run.mjs formal vector --round2
+node verification/v1.3/run.mjs formal ranked --round2
+node verification/v1.3/run.mjs retry ranked --round2
+node verification/v1.3/report.mjs --round2
+node verification/v1.3/calibrate.mjs --round2
+node frontend/test/review-v13.mjs --verify --round2
+```
+
+### 中断与补测
+
+原始目标轮成功 359/360。新路径调优集 follow3 第 1 轮，首段 625.54 ms，服务端已保存回答并记录 [230 个输入 Token](round2/evidence/interrupted.txt)，客户端连接 terminated，缺完成时延，根因未确认。首次报告按预期阻断。`8c497c2` 仅增加失败轮补测和合并校验。独立容器使用相同锁和语料，额外预热、前置及目标各 1 次，复核片段顺序和全文，补测目标首段 1042.28 ms、总耗时 1572.76 ms、输入 230。原文件保留，追踪号和映射见报告。有效样本按补测后 360 轮计算，首尝试额外 230 不含在有效轮输入总计内。新保留集无补测。计入中断的服务可用性不能按 100% 汇报。
+
+### 指标及边界
+
+- 必要证据保留调优 90/90、新保留 60/60。两集 Hit@6 和全覆盖均 100%，重排 Precision@6 与同期向量持平，分别为 96/540、60/360。编号题按批准范围计分，旧口径仍为向量 99/540、重排 96/540。展示映射不一致 0。保留集无答案题仍有 9/12 轮送入无关片段，拒答质量须逐组确认。
+- 保留集无关率 369/429 → 9/69，相对下降 84.84%。双方生成配对 60/60，模板、系统、问题、历史、资料分段合计分别为 3480 / 6300 / 615 / 363 / 12918 和 3480 / 6300 / 615 / 258 / 2124。输入 23676 → 12777，首段 P95 1517.24 → 978.79 ms，总耗时 P95 2230.49 → 1831.23 ms。
+- 360 个唯一有效追踪号，342 次生成与[校准记录](round2/evidence/calibration.json)逐条吻合，18 次未调用。8 个完整重放绝对偏差均为零。两次离线重算三份产物 SHA-256 一致。Chrome 导入导出测试 `f49832b` 通过，未写入正式评分。
+- 人工确认合并后的 212 组，导出 review-v1.3-r2.json，完整核准后放入 round2 目录，执行上述 report 命令。事实支持率、完整正确率、无依据拒答率及错误复用尚不能宣称达标。默认向量路径不变。
