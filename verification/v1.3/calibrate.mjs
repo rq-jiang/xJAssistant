@@ -38,6 +38,7 @@ for(const file of readdirSync(evidence).filter(f=>f.startsWith('formal-')).sort(
   const [header,warm,...rows]=readFileSync(new URL(file,evidence),'utf8').trim().split('\n').map(JSON.parse)
   assert.deepEqual(header.config,lock)
   assert.equal(rows.length,180)
+  if(r2 && rows.some(r=>r.error)) (await import('./round2/retry.mjs')).repair(header,rows)
   for(const r of rows){
     if(!r.tokens) continue
     const context=r.sent.map((i,j)=>{

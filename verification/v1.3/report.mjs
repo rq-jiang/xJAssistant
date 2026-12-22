@@ -22,6 +22,9 @@ const quantile=(xs,p=.95)=>xs.length?[...xs].sort((a,b)=>a-b)[Math.ceil(xs.lengt
 const ratio=(n,d)=>d?n+'/'+d+' ('+(100*n/d).toFixed(2)+'%)':n+'/0 (不可计)'
 const change=(x,y)=>x?((y/x-1)*100).toFixed(2)+'%':'不可计'
 let chunks
+const repairs=[]
+const repair=r2 && existsSync(new URL('evidence/',base)) && readdirSync(new URL('evidence/',base)).some(f=>f.startsWith('retry-'))
+  ?(await import('./round2/retry.mjs')).repair:null
 function load(mode){
   const names=readdirSync(new URL('evidence/',base)).filter(n=>n.startsWith('formal-'+mode+'-'))
   assert.equal(names.length,1)
@@ -34,6 +37,11 @@ function load(mode){
   assert.equal(warm.round,0)
   assert.equal(rows.length,180)
   files.push(names[0])
+  if(repair && rows.some(r=>r.error)){
+    const extra=repair(header,rows)
+    files.push(extra.file)
+    repairs.push(...extra.issues)
+  }
   return rows.map((r,i)=>{
     const q=questions[i%60]
     assert.equal(r.id,q.id)
@@ -86,6 +94,7 @@ if(existsSync(new URL(review,base))){
     items[k].grade=g
   }
 }
+if(repairs.length) lines.push('原始失败 '+repairs.length+' 轮。下表按补测后有效轮统计，失败尝试另存，不计为零耗时或零消耗。','',...repairs.map(x=>'- '+x),'')
 lines.push(...files.map(n=>'[原始记录 '+n+'](evidence/'+n+')'),'',
   '[逐轮排序与分子分母](details.json) · [人工复核](review.html) 共 '+Object.keys(items).length+' 组。','',
   '每组预热 1 次，前置轮另存于 previous。混合与重排取新路径同次召回的前六位，送模统计实际数量。表内命中、覆盖和精确率仅计可答题，无关率计全部目标轮。','')
