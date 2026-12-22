@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-const props = defineProps({ session: String, api: Function })
+const props = defineProps({ session: String, api: Function, canTransfer: Boolean })
+const emit = defineEmits(['transfer'])
 const base = '/api/sessions/' + props.session + '/aftercare'
 const modal = ref(null), info = ref({}), items = ref([]), preview = ref(null)
 const selection = ref(''), quantity = ref(1), reason = ref(''), error = ref(''), busy = ref(false)
@@ -20,7 +21,7 @@ async function run(fn){
   busy.value = true
   error.value = ''
   try { await fn() }
-  catch { error.value = '暂时无法核实，请刷新进度并检查资格、数量和已有申请。请勿重复提交。' }
+  catch (e) { error.value = e.message?.includes('工单保护') ? e.message : '暂时无法核实，请刷新进度并检查资格、数量和已有申请。请勿重复提交。' }
   finally { busy.value = false }
 }
 async function refresh(){
@@ -114,6 +115,7 @@ function act(op,d){
           <p>{{ states[d.state] }}</p>
           <small>追踪号 {{ d.trace }} <span v-if="d.receipt"> · 申请号 {{ d.receipt }}</span></small>
           <button v-if="['ACCEPTED','UNKNOWN'].includes(d.state)" @click="act('status',d)">查询进度</button>
+          <button v-if="canTransfer && d.state==='UNKNOWN'" @click="modal.close(); emit('transfer',d.id)">请人工核实</button>
         </article>
       </template>
     </fieldset>

@@ -1,4 +1,5 @@
 <script setup>
+import HandoffPanel from './HandoffPanel.vue'
 import OrderChoice from './OrderChoice.vue'
 import { matchItems } from './aftercareMatch.js'
 import Aftercare from './Aftercare.vue'
@@ -9,6 +10,9 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 const props = defineProps({ initialNotice: { type: String, default: '' } })
 const emit = defineEmits(['logout'])
 const aftercare = ref(null)
+const handoff = ref(null)
+const canTransfer = ref(false)
+const transferFailure = ref(false)
 const choice = ref(null)
 async function suggestOrder(session, text) {
   const question = session.messages.at(-2)
@@ -273,6 +277,7 @@ function stopStream() {
 async function sendMessage() {
   const content = draft.value.trim()
   if (!content || busy.value) return
+  transferFailure.value = false
   choice.value = null
   const previousSession = currentSession.value
   const previousId = currentId.value
@@ -432,6 +437,7 @@ async function sendMessage() {
       currentSession.value = previousSession
       draft.value ||= content
     }
+    transferFailure.value = !controller.signal.aborted || controller.signal.reason?.name === 'TimeoutError'
     error.value = !token.value && error.value ? error.value : reason
   } finally {
     activeStream = null
@@ -527,7 +533,9 @@ onMounted(async () => {
         <span class="assistant-label"><i></i> 专属服务</span>
       </div>
       <div class="topbar-actions">
-        <Aftercare ref="aftercare" v-if="currentId" :key="currentId" :session="currentId" :api="api" />
+        <HandoffPanel v-if="currentId" :key="'hof-'+currentId" ref="handoff" :session="currentId" :api="api"
+          @available="canTransfer=$event" @navigate="openSession" />
+        <Aftercare ref="aftercare" :can-transfer="canTransfer" @transfer="handoff?.open('AFTERCARE',$event)" v-if="currentId" :key="currentId" :session="currentId" :api="api" />
         <span class="service-status"><i></i> 服务在线</span>
         <button class="new-conversation mobile-new-chat" type="button" :disabled="busy" @click="createSession"><span>＋</span> 新对话</button>
       </div>
@@ -549,6 +557,10 @@ onMounted(async () => {
         >
           <div v-if="message.role === 'assistant'" class="message-author">客服助手</div>
           <div class="message-body">{{ message.content }}</div>
+          <template v-if="message.id===currentSession.messages.at(-1)?.id && currentSession.suggestion">
+            <button v-if="currentSession.suggestion==='PROGRESS'" class="transfer-link" @click="aftercare?.open()">查看原售后进度</button>
+            <button v-else-if="canTransfer" class="transfer-link" @click="handoff?.open(currentSession.suggestion)">核对人工交接内容</button>
+          </template>
           <OrderChoice v-if="choice && choice.id === message.id" :choice="choice"
             @pick="aftercare?.open($event)" @manual="aftercare?.open()" />
           <div v-if="message.role === 'assistant' && message.citations?.length" class="message-citations">
@@ -576,6 +588,7 @@ onMounted(async () => {
     </section>
 
     <footer class="composer-area">
+      <button v-if="transferFailure && error && canTransfer" class="transfer-link" @click="handoff?.open('DEPENDENCY')">请人工核实服务异常</button>
       <div v-if="error" class="error-message" role="alert">{{ error }}</div>
       <form class="composer" @submit.prevent="sendMessage">
         <textarea

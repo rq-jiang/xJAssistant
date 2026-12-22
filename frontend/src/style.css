@@ -222,3 +222,4 @@ button, textarea { font: inherit; }
   .composer-area { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
   .disclaimer { margin-top: 5px; }
 }
+.transfer-link { margin-top:8px; padding:9px 14px; border:1px solid #bdd9cf; border-radius:10px; color:#126354; background:#f1faf5; cursor:pointer }

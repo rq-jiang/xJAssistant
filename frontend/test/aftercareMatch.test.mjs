@@ -12,6 +12,7 @@ test('按名称、退换类型和订单尾号取交集，冲突时不猜', () =>
   assert.deepEqual(find('我要退尾号1102的双肩包'),[])
   assert.deepEqual(find('我要退订单号1101'),['1101'])
   assert.deepEqual(find('帮我退耳机'),[])
+  assert.deepEqual(find('帮我退掉其中一件'),['1101','1102','1103'])
   assert.deepEqual(find('我要退货'),['1101','1102','1103'])
   assert.deepEqual(matchItems('我要换衬衫','EXCHANGE',rows).map(i=>i.kind),['EXCHANGE','EXCHANGE'])
 })
