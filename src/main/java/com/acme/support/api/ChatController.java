@@ -140,11 +140,12 @@ public class ChatController {
     public record SendMessage(@NotBlank @Size(max = 4000) String content) {}
     public record MessageView(UUID id,String role,String content,Instant createdAt,List<AnswerCitation> citations,
                               String failureCode, @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT) boolean unverifiedCitation) {}
-    public record SessionView(UUID id,String title,Instant createdAt,Instant updatedAt,List<MessageView> messages) {}
+    public record SessionView(UUID id,String title,Instant createdAt,Instant updatedAt,List<MessageView> messages,
+                              @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) String suggestion) {}
 
     private SessionView view(ChatSession session) {
         return new SessionView(session.id(),session.title(),session.createdAt(),session.updatedAt(),
-                session.messages().stream().map(this::messageView).toList());
+                session.messages().stream().map(this::messageView).toList(),session.suggestion());
     }
 
     private MessageView messageView(ChatMessage m) {

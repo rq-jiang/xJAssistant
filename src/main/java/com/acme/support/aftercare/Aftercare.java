@@ -1,5 +1,6 @@
 package com.acme.support.aftercare;
 
+import com.acme.support.handoff.MatterLock;
 import com.acme.support.aftercare.SyntheticService.*;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -33,7 +34,10 @@ final class Aftercare {
     final SyntheticService remote;
     private final Clock clock=Clock.systemUTC();
 
-    Aftercare(JdbcTemplate db,SyntheticService remote){this.db=db;this.remote=remote;}
+    private final MatterLock matters;
+    Aftercare(JdbcTemplate db,SyntheticService remote,MatterLock matters){
+        this.db=db;this.remote=remote;this.matters=matters;
+    }
 
     List<Item> items(Actor a){
         try{return remote.items(a.owner);}
@@ -61,13 +65,13 @@ final class Aftercare {
         long now=clock.millis();
         if(!eligible(i,quantity,now)) throw new Invalid();
         UUID id=UUID.randomUUID();
-        int count=db.update("""
+        int count=matters.aftercare(a.owner,line,()->db.update("""
                 insert into aftercare(id,request_id,owner,login,session_id,line,suffix,product,kind,quantity,
                   reason,revision,deadline,expires,state)
                 select ?,?,?,?,?,?,?,?,?,?,?,?,?,?,'DRAFT'
                 where not exists(select 1 from aftercare where owner=? and line=? and
                 """+ACTIVE+")",id,UUID.randomUUID(),a.owner,a.login,a.session,line,i.suffix(),i.product(),kind,
-                quantity,reason,i.revision(),i.deadline(),Math.min(now+300000,i.deadline()),a.owner,line);
+                quantity,reason,i.revision(),i.deadline(),Math.min(now+300000,i.deadline()),a.owner,line));
         if(count!=1) throw new Invalid();
         return get(a,id).view();
     }
@@ -89,11 +93,13 @@ final class Aftercare {
                     && eligible(i,d.quantity,clock.millis()))?"SUBMITTING":"INVALID";
         }
         try {
-            var changed=db.query("""
+            String target=next;
+            java.util.function.Supplier<List<Draft>> claim=()->db.query("""
                     update aftercare set state=case when expires<=extract(epoch from clock_timestamp())*1000
                       then 'INVALID' else ? end,version=version+1
                     where id=? and login=? and state='DRAFT' and version=? returning *
-                    """,ROW,next,id,a.login,version);
+                    """,ROW,target,id,a.login,version);
+            var changed=op.equals("confirm")?matters.aftercare(a.owner,d.line,claim):claim.get();
             if(!changed.isEmpty()&&changed.getFirst().state.equals("SUBMITTING")) reconcile(changed.getFirst(),true);
         } catch(DuplicateKeyException conflict){throw new Invalid();}
         return get(a,id).view();

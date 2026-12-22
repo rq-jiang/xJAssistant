@@ -28,12 +28,12 @@ public final class OrderAssistant {
     public record Request(String number,boolean week,boolean shipping,boolean write,boolean clarify,String previous,String aftercare) {
         public String label(){return PREFIX+(aftercare!=null?aftercare+"咨询":write?"操作请求":shipping?"查询物流":"查询订单");}
     }
-    public record Reply(String text,String id) {}
+    public record Reply(String text,String id,String suggestion) {}
     @org.springframework.beans.factory.annotation.Autowired
     public OrderAssistant(OrderClient client){this(client,Clock.systemUTC());}
     OrderAssistant(OrderClient client,Clock clock){this.client=client;this.clock=clock;}
 
-    public static boolean business(ChatMessage message){return message.content().startsWith(PREFIX);}
+    public static boolean business(ChatMessage message){return message.content().startsWith(PREFIX)||message.content().startsWith("【模拟工单】");}
     public Request classify(String text,List<ChatMessage> history,AccessScope scope,UUID session,String login){
         String s=Normalizer.normalize(text,Normalizer.Form.NFKC).toUpperCase(Locale.ROOT).replaceAll("\\s+","");
         var last=history.isEmpty()?null:history.getLast();
@@ -72,7 +72,7 @@ public final class OrderAssistant {
     private Reply reply(String result,String message,String id,long start){
         org.slf4j.LoggerFactory.getLogger(getClass()).info("ORDER_READ trace={} result={} elapsedMs={}",
                 org.slf4j.MDC.get("traceId"),result,(System.nanoTime()-start)/1_000_000);
-        return new Reply(PREFIX+message,id);
+        return new Reply(PREFIX+message,id,result.equals("unavailable")?"DEPENDENCY":null);
     }
     public Reply answer(Request r,AccessScope scope){
         long start=System.nanoTime(),deadline=start+3_000_000_000L;

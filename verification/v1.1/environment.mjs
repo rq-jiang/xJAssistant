@@ -68,10 +68,10 @@ function modelProxy(real) {
   return { server, calls, control, resume: gate.resolve }
 }
 
-export async function isolated(mode, test, { cache = true, suite = "rel01", upgrade = false, seedV10, retrieval, fallbackPort, orderDemo, aftercare } = {}) {
+export async function isolated(mode, test, { cache = true, suite = "rel01", upgrade = false, seedV10, retrieval, fallbackPort, orderDemo, aftercare, handoff } = {}) {
   assert.ok(['fixed', 'real'].includes(mode))
   assert.ok(process.env.JAVA_HOME, '请设置 JAVA_HOME 指向 JDK 21')
-  assert.match(suite,/^(rel0[1-5]|acl0[1-3]|ret0[1-7]|mod01|ord01|aft01)$/)
+  assert.match(suite,/^(rel0[1-5]|acl0[1-3]|ret0[1-7]|mod01|ord01|aft01|hof01)$/)
   const run = suite + randomBytes(6).toString('hex')
   const password = randomBytes(16).toString('hex')
   const dir = mkdtempSync(resolve(tmpdir(), run))
@@ -150,13 +150,18 @@ export async function isolated(mode, test, { cache = true, suite = "rel01", upgr
       Object.assign(settings,{SPRING_PROFILES_ACTIVE:'synthetic-evaluation',RAG_RETRIEVAL_MODE:retrieval,
         RAG_CITATION_FILTER_ENABLED:String(retrieval!=='vector')})
     }
+    if(handoff){
+      assert.ok(suite==='hof01' && mode==='fixed' && retrieval && Number.isInteger(handoff.port))
+      Object.assign(settings,{HOF_URL:url(handoff.port),HOF_READ_TOKEN:handoff.read,
+        HOF_WRITE_TOKEN:handoff.write,HOF_WRITE:'true',HOF_CLEANUP_INITIAL:'PT3S',HOF_CLEANUP_INTERVAL:'PT2S'})
+    }
     if(aftercare){
-      assert.ok(suite==='aft01' && mode==='fixed' && retrieval && Number.isInteger(aftercare.port))
+      assert.ok(['aft01','hof01'].includes(suite) && mode==='fixed' && retrieval && Number.isInteger(aftercare.port))
       Object.assign(settings,{AFT_URL:url(aftercare.port),AFT_READ_TOKEN:aftercare.read,
         AFT_WRITE_TOKEN:aftercare.write,AFT_WRITE:'true'})
     }
     if(orderDemo){
-      assert.ok(suite==='ord01' && mode==='fixed' && retrieval && Number.isInteger(orderDemo.port))
+      assert.ok(['ord01','hof01'].includes(suite) && mode==='fixed' && retrieval && Number.isInteger(orderDemo.port))
       Object.assign(settings,{ORDER_DEMO_ENABLED:'true',ORDER_DEMO_URL:url(orderDemo.port),ORDER_DEMO_TOKEN:orderDemo.token})
     }
     if(fallbackPort) {
@@ -188,7 +193,7 @@ export async function isolated(mode, test, { cache = true, suite = "rel01", upgr
       compose('exec','-T','db','pg_dump','-U','verify','-Fc','-f','/tmp/v10.dump','verify')
     }
     const app = await start('app',jar,settings)
-    assert.equal(sql('select count(*) from flyway_schema_history where success'), upgrade ? '10' : '12')
+    assert.equal(sql('select count(*) from flyway_schema_history where success'), upgrade ? '10' : '13')
     await until(() => readFileSync(resolve(dir,'app.log'),'utf8').includes('ingestion consumer started'))
     const gateway = await start('gateway','gateway/target/support-api-gateway-0.1.0.jar',{
       GATEWAY_PORT:'0', CHAT_API_URL:app
@@ -240,7 +245,7 @@ export async function isolated(mode, test, { cache = true, suite = "rel01", upgr
     async function replica(write){
       assert.ok(aftercare)
       const name=write?'second':'readonly'
-      const api=await start(name,jar,{...settings,AFT_WRITE:String(write),APP_ADMIN_USERNAME:'',APP_ADMIN_PASSWORD:''})
+      const api=await start(name,jar,{...settings,AFT_WRITE:String(write),HOF_WRITE:String(!!handoff&&write),APP_ADMIN_USERNAME:'',APP_ADMIN_PASSWORD:''})
       return start(name+'-gateway',gatewayJar,{GATEWAY_PORT:'0',CHAT_API_URL:api})
     }
     await test({ replica, restoreVector, restoreV10, gateway, password, sql, proxy, mode, shortGateway, broker, rabbit, dir, run,

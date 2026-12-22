@@ -6,6 +6,10 @@ import java.util.List;
 import java.util.UUID;
 
 public class ChatSession {
+    // Only returned by the originating request. Never restored as authorization.
+    private String suggestion;
+    public String suggestion(){return suggestion;}
+    public void suggest(String value){suggestion=value;}
     private final UUID id;
     private final UUID ownerId;
     private final UUID tenantId;

@@ -78,7 +78,7 @@ public class RagAnswerProvider implements AnswerProvider {
         if (scope.libraries().isEmpty()) {
             usage.input("no_evidence","","","","");
             onToken.accept(NO_EVIDENCE);
-            return new AnswerResult(NO_EVIDENCE,List.of());
+            return new AnswerResult(NO_EVIDENCE,List.of(),false,"EVIDENCE");
         }
         List<ChatMessage> history=conversation.size()>0 ? conversation.subList(0, conversation.size()-1) : List.of();
         var plan=retriever.optimized()?QueryPlanner.plan(question,history):
@@ -127,7 +127,7 @@ public class RagAnswerProvider implements AnswerProvider {
         if (citations.isEmpty()) {
             usage.input("no_evidence","","","","");
             onToken.accept(NO_EVIDENCE);
-            return new AnswerResult(NO_EVIDENCE, List.of());
+            return new AnswerResult(NO_EVIDENCE,List.of(),false,"EVIDENCE");
         }
 
         String context=EvidenceSelector.context(citations);

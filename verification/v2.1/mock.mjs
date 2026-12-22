@@ -23,6 +23,7 @@ export async function mock(){
     patch(index,changes){save({...inventory()[index],...changes})}
   }
   const load=(owner,id)=>JSON.parse(lookup.get(owner,id)?.body??'null')
+  demo.hasRequest=(owner,id)=>!!load(owner,id)
   demo.review=(id,state,serial)=>{
     const r=load(demo.owner,id)
     db.prepare('update results set body=? where owner=? and id=?')

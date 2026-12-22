@@ -17,7 +17,10 @@ public interface AnswerProvider {
         return result;
     }
 
-    record AnswerResult(String content, List<AnswerCitation> citations, boolean usesHistory) {
+    record AnswerResult(String content, List<AnswerCitation> citations, boolean usesHistory,String suggestion) {
+        public AnswerResult(String content,List<AnswerCitation> citations,boolean usesHistory){
+            this(content,citations,usesHistory,null);
+        }
         public AnswerResult(String content,List<AnswerCitation> citations) { this(content,citations,!citations.isEmpty()); }
         public AnswerResult { citations = citations == null ? List.of() : List.copyOf(citations); }
     }

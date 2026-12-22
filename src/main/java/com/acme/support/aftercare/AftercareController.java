@@ -56,6 +56,8 @@ public class AftercareController {
         return service.action(a,UUID.fromString(body.path("id").asText()),body.path("version").longValue(),op);
     }
 
+    @ExceptionHandler(com.acme.support.handoff.MatterLock.Protected.class)
+    ResponseEntity<?> blocked(){return ResponseEntity.status(409).body(Map.of("message","该商品已有工单保护，请查询工单进度。"));}
     @ExceptionHandler({Invalid.class,IllegalArgumentException.class})
     ResponseEntity<?> invalid(){return ResponseEntity.badRequest().body(Map.of("message","无法办理，请核对商品、数量、已有申请和预览有效期。"));}
     @ExceptionHandler(Unavailable.class)
