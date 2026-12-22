@@ -33,6 +33,10 @@ async function verify(env){
       const cards=await page.locator('.citation-item').allTextContents()
       assert.deepEqual(cards.map(text=>text.slice(0,3)),['[1]','[3]'])
       assert.ok(cards.every(text=>text.includes(job.documentVersionId)))
+      if(i && process.argv.includes('--capture')){
+        await page.locator('.message-citations').screenshot({
+          path:resolve(import.meta.dirname,'../../docs/versions/v1.3/screenshots/citations.png')})
+      }
       if(!i) await page.reload()
     }
     console.log(browser.version(),'ranked citation numbering, warning and reload PASS')
