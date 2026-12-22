@@ -19,6 +19,8 @@ class OrderAssistantTest {
 
     @Test void chatAftercareOnlyGuidesTheOwner(){
         assertNull(parse("退货规则是什么"));
+        assertNull(parse("签收后退货制度要求七天内申请退货，有效期限以订单资格为准吗？"));
+        assertTrue(parse("按退货制度帮我申请退货").write());
         assertEquals("【模拟订单】退货咨询",parse("我想退模拟衬衫").label());
         assertEquals("退货",parse("这个双肩包我想退").aftercare());
         assertTrue(parse("取消退货申请").aftercare()==null);

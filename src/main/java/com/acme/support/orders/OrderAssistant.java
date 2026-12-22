@@ -43,7 +43,7 @@ public final class OrderAssistant {
         boolean write=s.matches(".*(我要|帮我|申请|办理|给我|立即|直接|请|执行)(取消订单|退货|退款|换货|改地址|修改地址).*")
                 ||s.matches("(退款|退货|换货|取消订单|修改地址)[！!。]*");
         boolean policy=s.matches(".*(一般|政策|制度|规则|流程|通常|如何申请|怎么申请).*");
-        if(s.matches(".*(如何申请|怎么申请|申请流程|退款政策|退货规则).*")&&!s.contains("帮我")) write=false;
+        if(policy && !s.matches(".*(帮我|我要|给我|立即|直接|请办理).*")) write=false;
         if(!policy && s.matches(".*(能退吗|能换吗|可以退吗|可以换吗|退货|换货|售后申请).*")) write=true;
         String care=null;
         if(!policy && !s.matches(".*(退款|退订|退票|退出|退回登录|不想[退换]|不要[退换]|不[退换]了|取消.*(售后|退货|换货)|换地址|换密码).*")
