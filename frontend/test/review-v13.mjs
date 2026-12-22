@@ -2,10 +2,11 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 
 if(process.argv.includes('--verify')){
+  const r2=process.argv.includes('--round2')
   const browser=await chromium.launch({channel:'chrome'})
   try {
     const page=await browser.newPage()
-    await page.goto(new URL('../../docs/versions/v1.3/review.html',import.meta.url).href)
+    await page.goto(new URL('../../docs/versions/v1.3/'+(r2?'round2/':'')+'review.html',import.meta.url).href)
     const status=page.locator('#status')
     assert.match(await status.innerText(),/已复核 0 /)
     await page.fill('#facts','1')
@@ -17,7 +18,7 @@ if(process.argv.includes('--verify')){
     const result=page.waitForEvent('download')
     await page.click('#export')
     const download=await result
-    assert.equal(download.suggestedFilename(),'review-v1.3.json')
+    assert.equal(download.suggestedFilename(),r2?'review-v1.3-r2.json':'review-v1.3.json')
     await page.reload()
     assert.match(await status.innerText(),/已复核 0 /)
     await page.setInputFiles('#upload',await download.path())
