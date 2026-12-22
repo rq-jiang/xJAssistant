@@ -219,3 +219,7 @@ GROUP BY r.tenant_id, r.revision;
 ## v2.1 隔离模拟售后
 
 默认关闭。仅 synthetic-evaluation 环境配置 AFT_URL=http://127.0.0.1:临时端口、AFT_READ_TOKEN，应用 V12 后先验证只读。确认夹具具备原子占用和原号查询后配置不同的 AFT_WRITE_TOKEN 及 AFT_WRITE=true，凭据用随机 32 字节十六进制值，不落库。仅绑定合成账号。启动核对未决项，页面可手动查原号。异常先关闭 AFT_WRITE 并重启所有实例，保留读凭据、台账和模拟服务记录，按脱敏追踪号人工核对，禁止重发或删除防重记录。
+
+## v2.1-CR-01 · AFT-01 聊天核对订单（2026-12-23 定稿）
+
+联动演示时同时配置 ORDER_DEMO_ENABLED、ORDER_DEMO_URL 与 ORDER_DEMO_TOKEN，绑定相同合成账号。旧页面刷新后重新发起咨询。回退时恢复原前端和问答分流，保留售后台账。

@@ -164,3 +164,7 @@ V10 结构如下。接口字段采用驼峰命名，不返回 tenant_id、原始
 登录后访问 /api/sessions/{sessionId}/aftercare。GET 返回本会话已提交记录和写开关，GET /items 返回本人商品行、类型、占用、可申请量、截止和原因。POST /preview 只收 line、kind（RETURN 或 EXCHANGE）、quantity 和 reason（SIZE 或 QUALITY）。POST /confirm、/cancel、/status 只收 id 与 version。状态核对允许同客户重新登录。页面只展示脱敏引用，SUBMITTING 按待核实展示，ACCEPTED 不代表审核通过。
 
 本机服务 GET /items、POST /applications、GET /applications/{requestId} 使用独立读写 Bearer 与 X-Owner（租户/用户）。写入含原请求号、行、类型、数量、原因、资格版本。响应回显主体和原内容，附业务状态、版本与申请引用。未知不重发。
+
+## v2.1-CR-01 · AFT-01 聊天核对订单（2026-12-23 定稿）
+
+问答消息新增脱敏标签【模拟订单】退货咨询、换货咨询。卡片复用 GET /items，不新增提交权限。完整编号核对需要同时启用只读订单服务。
