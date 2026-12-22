@@ -4,12 +4,12 @@
 
 ## 当前交接
 
-- **最后核验点**　`b3fec6f`，v2.0 定稿。此前 `687b149`，v1.4 定稿。此前 `22aba75`，第二轮正式对照。此前 `b0725c3`，第二轮单轮回归。此前 `f627668`，v1.3 详细设计补录及第二轮评审稿。此前 `8ef321f`，v1.3 首轮对照未通过。此前 `5f35d2f`，v1.3 定稿。此前 `4c7eed3`，v1.3 设计评审稿，需求评审稿 `62414f7`。此前 `b904bc6`，v1.2 前版验收依赖解除。v1.1 评分 `f4deeb7`、本地验收 `851d265`。此前 `e50cb9a`，v1.3 检索优化需求草案。此前 `33cfdfb`，v1.1 离线判分页。此前 `8bff096`，v1.2 [本地验收记录](versions/v1.2/verification.md)。`04e9f36`，v1.2 需求和设计定稿。此前 `46f6e96`，v1.2 [V10 样本预检](versions/v1.2/preflight.md)。交付模板和完成条件见 `c33931d`。原核验点 `088cd65` 为 v1.2 [设计评审稿](versions/v1.2/design.md)。v1.1 [判分工具补验](versions/v1.1/verification.md) `966702b`。v1.0 业务基线为 `4ec3a78`，v1.0 验收记录 `4469124`。下次从核验点向后检查，含后续台账提交。
+- **最后核验点**　`3ff6d0e`，v2.1 仅设计评审。此前 `1850920`，v2.0 模拟验收。此前 `b3fec6f`，v2.0 定稿。此前 `687b149`，v1.4 定稿。此前 `22aba75`，第二轮正式对照。此前 `b0725c3`，第二轮单轮回归。此前 `f627668`，v1.3 详细设计补录及第二轮评审稿。此前 `8ef321f`，v1.3 首轮对照未通过。此前 `5f35d2f`，v1.3 定稿。此前 `4c7eed3`，v1.3 设计评审稿，需求评审稿 `62414f7`。此前 `b904bc6`，v1.2 前版验收依赖解除。v1.1 评分 `f4deeb7`、本地验收 `851d265`。此前 `e50cb9a`，v1.3 检索优化需求草案。此前 `33cfdfb`，v1.1 离线判分页。此前 `8bff096`，v1.2 [本地验收记录](versions/v1.2/verification.md)。`04e9f36`，v1.2 需求和设计定稿。此前 `46f6e96`，v1.2 [V10 样本预检](versions/v1.2/preflight.md)。交付模板和完成条件见 `c33931d`。原核验点 `088cd65` 为 v1.2 [设计评审稿](versions/v1.2/design.md)。v1.1 [判分工具补验](versions/v1.1/verification.md) `966702b`。v1.0 业务基线为 `4ec3a78`，v1.0 验收记录 `4469124`。下次从核验点向后检查，含后续台账提交。
 - **v1.2 状态**　2026-12-21 [组织权限与资料隔离](versions/v1.2/delivery.md)本地 8 项通过，未发布。模型使用固定响应，v1.1 独立验收条件已满足。
 - **v1.1 状态**　2026-12-21 [本地整版验收通过](versions/v1.1/verification.md#acceptance)，未发布。定稿 `455e6f2`，REL-04 人工确认 71/71，两次重算一致。REL-03 金额误答保留，CR-02 延期。
 - **上一版**　2026-12-20 v1.0 [本地基线复验通过](versions/v1.0/retest.md)，尚未发布。18 项中 11 项实测通过，7 项结合故障或延迟注入通过。[复验摘录](versions/v1.0/retest-evidence.txt)与[首轮失败记录](versions/v1.0/verification.md)分开保存。
 - **后续观察**　小数点后换行可能影响金额理解，两个实例并发初始化同一管理员会触发唯一约束，窄屏管理页需经问答侧栏退出。见[复验报告末节](versions/v1.0/retest.md)。三项均未变更现有约定。
-- **下一项**　按 `b3fec6f` 启动 v2.0 ORD-01～03，仅本机模拟。v1.4 已通过本地学习验收，未发布。
+- **下一项**　v2.0 [本地模拟学习验收通过](versions/v2.0/delivery.md)，未发布。按用户决定，v2.1 只提交[设计评审稿](versions/v2.1/detailed-design.md)，未授权写入开发。
 
 - **REL-04 复核准备**　`7b5a26c`、`33cfdfb` 提供预判。正式采用用户[导出文件](versions/v1.1/review.json)，71 组对应 162 条唯一追踪记录。[质量报告](versions/v1.1/baseline.md)按原标准重算，未改原始样本。
 - **ACL-01～03 依赖准备**　`46f6e96` 隔离 PostgreSQL 17 按 V1～V10 SQL 建库，两租户合成记录写入通过。未运行 V11 或应用鉴权。开工条件按下方 CR-01 更新。
@@ -38,7 +38,7 @@ v1.2 [交付说明书](versions/v1.2/delivery.md) `8bff096`，含本版实际界
 | v1.2 | 2026-12-21 | 2027-03-14 | 2026-12-21 | — | 并行提前开工和本地验收，无独立工时记录，未发布 |
 | v1.3 | 2026-12-21 | 2027-02-21（条件预测） | 2026-12-22 | — | 原估 36～60 小时，原顺延预测 2027-04-11。前版提前验收，现估 60～84 小时，原假设 2026-12-28 开工，提前启动后待校准、每周有效 10 小时。12-22 批准 CR-01 另增 18～28 小时，依赖新样本独立审核 |
 | v1.4 | 2026-12-22 | 2027-05-02 | 2026-12-22 | — | 提前启动，原估 30～42 小时，仅本机模拟备用 |
-| v2.0 | 2026-12-22 | 2027-06-06 | — | — | 订单和物流联调 |
+| v2.0 | 2026-12-22 | 2027-06-06 | 2026-12-22 | — | 仅本机模拟，真实联调未执行 |
 | v2.1 | — | 2027-07-11 | — | — | 售后确认与结果查询 |
 | v2.2 | — | 2027-08-01 | — | — | 工单回执与总验收 |
 
@@ -53,8 +53,8 @@ v1.2 [交付说明书](versions/v1.2/delivery.md) `8bff096`，含本版实际界
 | [v1.2](versions/v1.2/requirements.md) | 需求定稿 | [设计定稿](versions/v1.2/design.md) `04e9f36` | [交付说明书](versions/v1.2/delivery.md)，本地验收通过，未发布 |
 | [v1.3](versions/v1.3/requirements.md) | 需求定稿 `5f35d2f` | [概要设计定稿](versions/v1.3/design.md) · [详细设计及第二轮定稿](versions/v1.3/detailed-design.md) | [交付说明书](versions/v1.3/delivery.md)，CR-02 本地学习验收通过 |
 | [v1.4](versions/v1.4/requirements.md) | 定稿 687b149 | [概要](versions/v1.4/design.md) · [详细设计](versions/v1.4/detailed-design.md) | [本地验收通过](versions/v1.4/delivery.md) |
-| [v2.0](versions/v2.0/requirements.md) | 定稿 b3fec6f | [概要](versions/v2.0/design.md) · [详细设计](versions/v2.0/detailed-design.md) | [开发中](versions/v2.0/delivery.md) |
-| [v2.1](versions/v2.1/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
+| [v2.0](versions/v2.0/requirements.md) | 定稿 b3fec6f | [概要](versions/v2.0/design.md) · [详细设计](versions/v2.0/detailed-design.md) | [模拟验收通过](versions/v2.0/delivery.md) |
+| [v2.1](versions/v2.1/requirements.md) | 评审稿 3ff6d0e | [概要](versions/v2.1/design.md) · [详细设计](versions/v2.1/detailed-design.md) | 仅评审，未编码 |
 | [v2.2](versions/v2.2/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
 
 ### v1.0 历史提交索引
@@ -180,3 +180,7 @@ git show --stat 127d60f
 ### 2026-12-22 v1.4 本地验收与 v2.0 定稿
 
 实现 `28ca712` 与测试 `ad00cf7`，[实证](versions/v1.4/verification.md) `0e18c41`，真实主端与模拟切换通过，未发布。用户确认 v2.0 仅本机模拟，按 `b3fec6f` 开发，原估 48～72 小时，依赖独立模拟账号与只读接口。
+
+### 2026-12-22 v2.0 模拟交付与 v2.1 评审
+
+v2.0 后端 `1c07369`、浏览器脚本 `7519c15`、[证据与交付](versions/v2.0/verification.md) `1850920`。测试 67/67 通过。仅演示本机合成订单、拆包、追问、超时与身份隔离，无真实业务读写。实际人工投入未单独计时。v2.1 需求、概要、详细设计与[拟验收矩阵](versions/v2.1/verification.md) `3ff6d0e`。用户要求暂不实施售后写入，无交付或验收结论。
