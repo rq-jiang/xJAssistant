@@ -6,7 +6,8 @@ import {holdout as regression} from '../holdout.mjs'
 
 console.log('# 第二轮阶段检查\n')
 console.log('每题一轮，扩词融合、连续评分取同次检索前六位，覆盖取实际送模集合。仅比较处理阶段，无法单独归因每个特征。噪声计全部实际片段，必要命中仅计可答题。\n')
-for(const file of process.argv.slice(2)){
+for(const [index,file] of process.argv.slice(2).entries()){
+  if(index) console.log()
   const [h,warm,...rows]=readFileSync(file,'utf8').trim().split('\n').map(JSON.parse)
   assert.ok(['tune','regression'].includes(h.stage))
   const inputs=h.stage==='tune'?samples:regression
@@ -37,5 +38,5 @@ for(const file of process.argv.slice(2)){
     console.log('|'+[key,hit+'/'+n,related,(size-related)+'/'+size,missing.join('、')||'无'].join('|')+'|')
   }
   const generated=rows.filter(r=>r.tokens>0)
-  console.log('\n生成 '+generated.length+'/'+rows.length+' 轮，输入 '+generated.reduce((n,r)=>n+r.tokens,0)+' Token。未生成轮次 '+(rows.filter(r=>!r.tokens).map(r=>r.id+' '+r.path).join('、')||'无')+'。\n')
+  console.log('\n生成 '+generated.length+'/'+rows.length+' 轮，输入 '+generated.reduce((n,r)=>n+r.tokens,0)+' Token。未生成轮次 '+(rows.filter(r=>!r.tokens).map(r=>r.id+' '+r.path).join('、')||'无')+'。')
 }
