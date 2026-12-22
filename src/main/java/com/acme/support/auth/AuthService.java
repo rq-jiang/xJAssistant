@@ -52,7 +52,7 @@ public class AuthService {
 
     private AuthResponse issue(UserEntity user) {
         Instant now = Instant.now();
-        JwtClaimsSet claims = JwtClaimsSet.builder().issuer(issuer).issuedAt(now).expiresAt(now.plus(ttl))
+        JwtClaimsSet claims = JwtClaimsSet.builder().id(java.util.UUID.randomUUID().toString()).issuer(issuer).issuedAt(now).expiresAt(now.plus(ttl))
                 .subject(user.getId().toString()).claim("username", user.getUsername())
                 .claim("tenant_id", user.getTenantId().toString()).claim("role", user.getRole()).build();
         String token = jwtEncoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();

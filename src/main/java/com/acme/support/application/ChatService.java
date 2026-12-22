@@ -1,6 +1,7 @@
 package com.acme.support.application;
 
 import com.acme.support.access.*;
+import com.acme.support.orders.OrderAssistant;
 import com.acme.support.diagnostics.Diagnostics;
 import com.acme.support.domain.ChatMessage;
 import com.acme.support.domain.ChatSession;
@@ -27,7 +28,9 @@ public class ChatService {
     private final io.micrometer.core.instrument.MeterRegistry metrics;
     private final AccessService access;
     private final HistoryAccess history;
-    public ChatService(AccessService access, HistoryAccess history, ChatSessionStore store, AnswerProvider answerProvider, io.micrometer.core.instrument.MeterRegistry metrics) {
+    private final OrderAssistant orders;
+    public ChatService(OrderAssistant orders,AccessService access, HistoryAccess history, ChatSessionStore store, AnswerProvider answerProvider, io.micrometer.core.instrument.MeterRegistry metrics) {
+        this.orders=orders;
         this.access=access; this.history=history;
         this.store=store;
         this.answerProvider=answerProvider;
@@ -47,33 +50,42 @@ public class ChatService {
         return store.find(id,scope.userId(),scope.tenantId()).orElseThrow(()->new SessionNotFoundException(id));
     }
     public ChatSession get(UUID id,AccessScope scope) { return history.project(raw(id,scope),scope).view(); }
-    public ChatSession send(UUID id, UUID ownerId, UUID tenantId, String text) {
-        return stream(id,snapshot(ownerId,tenantId),text,ignored -> {});
+    public ChatSession send(UUID id, UUID ownerId, UUID tenantId, String login, String text) {
+        return stream(id,snapshot(ownerId,tenantId),login,text,ignored -> {});
     }
 
-    public ChatSession stream(UUID id, AccessScope scope, String text, Consumer<String> onToken) {
+    public ChatSession stream(UUID id, AccessScope scope, String login, String text, Consumer<String> onToken) {
         UUID tenantId=scope.tenantId(),ownerId=scope.userId();
         ChatSession session=raw(id,scope);
         var projection=history.project(session,scope);
         Instant now=Instant.now();
         UUID messageId=UUID.randomUUID();
         long started=System.nanoTime();
-        var question=new ChatMessage(messageId, ChatMessage.Role.USER, text, now);
+        var request=orders.classify(text,projection.context(),scope,id,login);
+        String visible=request==null?text:request.label();
+        var question=new ChatMessage(messageId, ChatMessage.Role.USER, visible, now);
         session.add(question);
-        if (session.messages().size()==1) session.title(text.length()>80 ? text.substring(0,80)+"…" : text);
+        if (session.messages().size()==1) session.title(visible.length()>80 ? visible.substring(0,80)+"…" : visible);
         session=store.save(session);
         try {
             AnswerProvider.AnswerResult answer;
-            if (isGreeting(text)) {
+            OrderAssistant.Reply business=null;
+            if(request!=null) {
+                business=orders.answer(request,scope);
+                onToken.accept(business.text());
+                answer=new AnswerProvider.AnswerResult(business.text(),List.of());
+            } else if (isGreeting(text)) {
                 onToken.accept(GREETING_REPLY);
                 answer=new AnswerProvider.AnswerResult(GREETING_REPLY, List.of());
             } else {
                 var context=new java.util.ArrayList<>(projection.context());
+                context.removeIf(OrderAssistant::business);
                 context.add(question);
                 answer=answerProvider.stream(text,context,scope,onToken);
             }
             var reply=new ChatMessage(UUID.randomUUID(),ChatMessage.Role.ASSISTANT,answer.content(),Instant.now(),answer.citations());
             ChatSession saved=history.saveAnswer(session,reply,answer.usesHistory()?projection.dependencies():Set.of(),scope);
+            if(business!=null) orders.remember(scope,id,login,reply.id(),business.id());
             metrics.timer("chat.answer","result","SUCCESS").record(System.nanoTime()-started,java.util.concurrent.TimeUnit.NANOSECONDS);
             return history.project(saved,scope).view();
         } catch (RuntimeException ex) {

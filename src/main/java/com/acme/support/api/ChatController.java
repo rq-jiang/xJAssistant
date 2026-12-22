@@ -50,7 +50,7 @@ public class ChatController {
     @PostMapping("/sessions") @ResponseStatus(HttpStatus.CREATED) public SessionView create(@AuthenticationPrincipal Jwt jwt) { return view(service.create(userId(jwt), tenantId(jwt))); }
     @GetMapping("/sessions/{id}") public SessionView get(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) { return view(service.get(id, service.snapshot(userId(jwt),tenantId(jwt)))); }
     @PostMapping("/sessions/{id}/messages") public SessionView send(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody SendMessage request) {
-        return view(service.send(id, userId(jwt), tenantId(jwt), request.content().trim()));
+        return view(service.send(id, userId(jwt), tenantId(jwt), jwt.getId(), request.content().trim()));
     }
     @PostMapping(value="/sessions/{id}/messages/stream", produces="text/event-stream")
     public SseEmitter stream(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody SendMessage request) {
@@ -64,7 +64,7 @@ public class ChatController {
         var context=Diagnostics.Context.request(tenantId,ownerId,id);
         FutureTask<Void> task=new FutureTask<>(() -> {
             try (var ignored=MDC.putCloseable("traceId",trace)) {
-                ChatSession session=service.stream(id, scope, content, token -> {
+                ChatSession session=service.stream(id, scope, jwt.getId(), content, token -> {
                     if (ended.get()) throw new CancellationException();
                     try {
                         emitter.send(SseEmitter.event().name("delta").data(Map.of("content", token)));
