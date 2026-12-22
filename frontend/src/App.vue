@@ -1,4 +1,5 @@
 <script setup>
+import Aftercare from './Aftercare.vue'
 import Access from './Access.vue'
 import Diagnostics from './Diagnostics.vue'
 import { computed, nextTick, onMounted, ref } from 'vue'
@@ -505,6 +506,7 @@ onMounted(async () => {
         <span class="assistant-label"><i></i> 专属服务</span>
       </div>
       <div class="topbar-actions">
+        <Aftercare v-if="currentId" :key="currentId" :session="currentId" :api="api" />
         <span class="service-status"><i></i> 服务在线</span>
         <button class="new-conversation mobile-new-chat" type="button" :disabled="busy" @click="createSession"><span>＋</span> 新对话</button>
       </div>
