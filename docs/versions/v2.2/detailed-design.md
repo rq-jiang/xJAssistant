@@ -1,6 +1,6 @@
 # v2.2 人工接管与端到端验收详细设计说明书
 
-**2026-12-23 评审稿。** [需求 3834d07](requirements.md) · [概要设计](design.md) · [验收矩阵](verification.md) · [工期与假设](design.md#estimate)
+**2026-12-23 评审稿。** [需求（初稿 3834d07，留存口径修订 affb463）](requirements.md) · [概要设计](design.md) · [验收矩阵](verification.md) · [工期与假设](design.md#estimate)
 
 ## 1. 设计依据与范围
 

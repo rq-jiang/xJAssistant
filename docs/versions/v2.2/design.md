@@ -1,6 +1,6 @@
 # v2.2 人工接管与端到端验收概要设计
 
-**2026-12-23 评审稿，未定稿、未开发。** [需求 3834d07](requirements.md) · [详细设计](detailed-design.md) · [验证矩阵](verification.md) · [进度](../../progress.md)
+**2026-12-23 评审稿，未定稿、未开发。** [需求（初稿 3834d07，留存口径修订 affb463）](requirements.md) · [详细设计](detailed-design.md) · [验证矩阵](verification.md) · [进度](../../progress.md)
 
 基线为 v2.1-CR-01 后端 92cce11、前端 7e07ef9、[模拟验收 6f06331](../v2.1/verification.md)。本版建议延续隔离模式。以下为拟新增或改造的职责，D1～D5 等待评审。
 
