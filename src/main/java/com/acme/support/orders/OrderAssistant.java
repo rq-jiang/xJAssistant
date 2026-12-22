@@ -44,6 +44,7 @@ public final class OrderAssistant {
                 ||s.matches("(退款|退货|换货|取消订单|修改地址)[！!。]*");
         boolean policy=s.matches(".*(一般|政策|制度|规则|流程|通常|如何申请|怎么申请).*");
         if(s.matches(".*(如何申请|怎么申请|申请流程|退款政策|退货规则).*")&&!s.contains("帮我")) write=false;
+        if(!policy && s.matches(".*(能退吗|能换吗|可以退吗|可以换吗|退货|换货|售后申请).*")) write=true;
         boolean shipping=s.matches(".*(物流|快递|运单|包裹|到哪|轨迹|配送).*");
         boolean topic=shipping||s.matches(".*(订单|发货|签收|那笔|这笔|那单|这单|查单|收货).*");
         boolean explicit=s.contains("ORD-")||s.contains("尾号");
@@ -69,7 +70,7 @@ public final class OrderAssistant {
     }
     public Reply answer(Request r,AccessScope scope){
         long start=System.nanoTime(),deadline=start+3_000_000_000L;
-        if(r.write) return reply("read_only","当前仅支持只读查询，未执行任何变更。",null,start);
+        if(r.write) return reply("read_only","当前仅支持只读查询，未执行任何变更。如有模拟售后入口，请在该页面核验并确认。",null,start);
         if(r.clarify) return reply("clarify","请一次查询一笔订单，并将制度问题分开提问。",null,start);
         if(!client.enabled()) return reply("disabled","订单查询尚未开通。",null,start);
         try {
