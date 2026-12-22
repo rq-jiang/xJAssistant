@@ -33,3 +33,13 @@
 ## 2026-12-22 v1.3 CR-01 第二轮定稿
 
 用户批准[第二轮规则与复评方案](detailed-design.md#round2)。RET-01、04～07 保留原门槛，明确限定编号题只标指定范围内的直接和补充证据，两组同标，另报旧口径差异。首轮证据封存，旧保留题只作回归。另建 24 题独立审核后封存，36 题调优。采用领域扩词、连续语义分、主题动作匹配、必要覆盖与低置信度保护。先分阶段回归，再冻结新配置进行 360 目标轮对照。验证无词面、平分、多子问、冲突、预算、缓存隔离及 V11 权限。维持默认 vector。增加 18～28 有效小时，人工等待另计。首轮未通过结论不变。
+
+## 第二轮候选验证（2026-12-22）
+
+- 依据 `12364d4`，候选 `78b9be8`，旧集回归与统计 `8a4c823`，模拟报告校验 `2c8f64a`。JDK 21、Node v24.14.0、Ollama 0.40.22，pgvector 1.0.0-pg17-trixie、RabbitMQ 4.1-management。无数据库变更。首次包测试未将借用单识别为材料，修正规则后 `mvn -o -q package` 成功，增加单测后 `mvn -o -q test` 45 项通过，含 RetrievalTest 10 项。两次运行 `node verification/v1.3/report-test.mjs`（默认与追加 `--round2`）均通过，使用模拟数据。
+- 固定响应。在 verification/v1.3 目录下用 node 运行 paths.mjs（ret06f07a1d3f35f7）、faults.mjs（ret05968577c0db68）、isolation.mjs（ret03090951f27a6c），编号与追问、引用、版本、超时与禁写缓存、撤权及回退均通过。
+- 真实调优命令 `node verification/v1.3/run.mjs tune ranked --round2`。首次 ret077e7884f3fa4e 预热后双模型驻留检查失败，只存预热，不计目标轮。补热嵌入模型并逐个核验名称后完成第二次运行。旧保留题仅执行 `node verification/v1.3/run.mjs regression ranked --round2`，不作为独立盲测。运行中也有其他隔离回归任务，禁止按本批时延判定正式门槛。
+- `node frontend/test/retrieval.mjs --verify` ret03d2d5340e5ca2，Chrome 159.0.8154.113 原编号、提示与刷新通过。默认路径 `node verification/v1.2/access.mjs` acl01b6c83bffe632 及 `node frontend/test/access.mjs --verify` acl03a1ed79526f26 权限隔离、撤权、恢复和移动端通过。
+- [阶段结果与原始记录](round2/stages.md) 的两个完整批次与本机候选 JAR 的 SHA-256 一致。运行 `node verification/v1.3/round2/stages.mjs docs/versions/v1.3/round2/evidence/*9b440* docs/versions/v1.3/round2/evidence/reg*` 两次输出一致。60 目标轮请求错误及展示编号位置错配均为 0。调优集必要证据送模 30/30，旧集回归 20/20。hold-rewrite1 向量仍排 BX-17、BX-07，新路径重排 BX-07 第一，仅送该条，回答部门经理。未进行正式人工判分。
+- 旧集 hold-unknown2 虽拒答打车上限，却附带将 FE-01 的 1.5 万元误述为 5 万元。金额断行风险仍在，沿用 v1.1-CR-02 延期决定，不改切片，不用已揭盲题调参。两批无答案题仍送入 4 条无关片段。
+- 独立审核入口为[第二轮 24 题及标注](round2/holdout.md)。截至本次记录，未封存、未执行第二轮正式对照。审核后校验摘要并写入 round2/holdout.sha256，再运行 lock.mjs、run.mjs formal vector、run.mjs formal ranked、calibrate.mjs、report.mjs，各命令均在 verification/v1.3 下以 node 执行并追加 `--round2`。正式性能对照期间不并发其他负载。
