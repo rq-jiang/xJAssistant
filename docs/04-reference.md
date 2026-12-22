@@ -154,3 +154,7 @@ V10 结构如下。接口字段采用驼峰命名，不返回 tenant_id、原始
 ## v1.4 本地生成路由
 
 问答和 SSE 契约不变。主端沿用 OLLAMA_BASE_URL 和 RAG_GENERATION_MODEL。RAG_GENERATION_TIMEOUT 默认 180s，RAG_PRIMARY_FIRST_TIMEOUT 默认 60s。备用仅允许 synthetic-evaluation 隔离环境，显式开启 RAG_FALLBACK_ENABLED 并指定 RAG_FALLBACK_URL 回环地址及 RAG_FALLBACK_MODEL。限合成数据。主服务失败按[白名单](versions/v1.4/requirements.md)切一次，按 trace 检查 MODEL_ATTEMPT。备用不缓存。撤销开关重启，回退前复核权限及主缓存。
+
+## v2.0 隔离只读演示
+
+仅 synthetic-evaluation 模式，设置 ORDER_DEMO_ENABLED=true、ORDER_DEMO_URL 为 http://127.0.0.1 加临时端口、ORDER_DEMO_TOKEN 为随机服务凭据。只允许合成测试库。GET /orders 与 /orders/{id}/shipments 使用 Bearer 服务令牌及 X-Tenant、X-User，返回 owner 与 orders 或 orderId、packages。按[契约](versions/v2.0/detailed-design.md)核对归属。默认关闭，不配置生产地址。结束后撤销令牌、关闭模拟进程，演示历史不可交给旧版模型。
