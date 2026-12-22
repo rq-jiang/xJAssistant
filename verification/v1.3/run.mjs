@@ -11,7 +11,7 @@ import { clients } from '../v1.1/session.mjs'
 import { document,samples,snapshot } from '../v1.1/samples.mjs'
 
 const [stage,mode]=process.argv.slice(2)
-assert.ok(['tune','formal'].includes(stage) && ['vector','ranked'].includes(mode))
+assert.ok((['tune','formal'].includes(stage)||(r2 && stage==='regression')) && ['vector','ranked'].includes(mode))
 const questions=samples.map(q=>({...q,direct:q.evidence.map(e=>e.section.split(' ')[0]),
   supplement:['direct1','rewrite1',...(r2?[]:['code1'])].includes(q.id)?['FE-02']:[]}))
 const root=resolve(import.meta.dirname,'../..')
@@ -24,6 +24,10 @@ const models=(await local('tags')).models.filter(m=>['qwen3.5:4b','bge-m3:latest
 assert.equal(models.length,2)
 const config={build,snapshot,models,ollama:(await local('version')).version,concurrency:1,temperature:0.2,topK:6,minScore:0.35,
   maxCandidates:12,chunkBudget:6,byteBound:1200,cache:false,think:false,maxTokens:512}
+if(stage==='regression') {
+  const {holdout}=await import('./holdout.mjs')
+  questions.splice(0,questions.length,...holdout)
+}
 if(stage==='formal') {
   const {holdout,digest}=await import(batch+'holdout.mjs')
   assert.equal(digest,readFileSync(new URL(batch+'holdout.sha256',import.meta.url),'utf8').trim())
