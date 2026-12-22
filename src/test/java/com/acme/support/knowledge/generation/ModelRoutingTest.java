@@ -75,6 +75,24 @@ class ModelRoutingTest {
     private OllamaChatModel.Generation call(OllamaChatModel m){
         return m.stream("test",List.of(new OllamaChatModel.ChatTurn("user","test")),s->{});
     }
+    @Test void endpointAndPromptArePartOfPrimaryCacheIdentity(){
+        var current=configured();
+        var changed=new OllamaChatModel(RestClient.builder(),mock(RetrievalMetrics.class),url(backup),
+                "primary",.2,false,512,Duration.ofSeconds(5),Duration.ofSeconds(2),
+                false,"","",env,new ObjectMapper());
+        assertNotEquals(current.cacheFingerprint("v1"),changed.cacheFingerprint("v1"));
+        assertNotEquals(current.cacheFingerprint("v1"),current.cacheFingerprint("v2"));
+        assertEquals(current.cacheFingerprint("v1"),configured().cacheFingerprint("v1"));
+    }
+    @Test void invalidBudgetAndCancelledBeforeDispatch(){
+        assertThrows(IllegalArgumentException.class,()->model(url(backup),true,800,800));
+        assertThrows(IllegalArgumentException.class,()->model(url(backup),true,0,100));
+        var m=configured();
+        Thread.currentThread().interrupt();
+        try { assertThrows(CancellationException.class,()->call(m)); }
+        finally { Thread.interrupted(); }
+        assertEquals(0,main.get()+spare.get());
+    }
     @Test void localOnly(){
         for(String address:List.of("http://example.org:80","http://127.0.0.1:1/x","http://a@localhost:23",
                 "http://localhost:80?x","https://localhost:80","http://localhost.example.org:1234"))
