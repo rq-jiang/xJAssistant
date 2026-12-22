@@ -142,3 +142,7 @@ V10 结构如下。接口字段采用驼峰命名，不返回 tenant_id、原始
 主体类型为 DEPARTMENT 或 ROLE，库范围为 PUBLIC 或 RESTRICTED。GET users、subjects 返回 items 与 revision。新增主体返回 id 与 revision。替换操作返回 revision。同版本同内容不增版。GET audit 每次最多 50 条，返回 items 与 more，继续查询时将最后一条的 time 和 id 同时传给 beforeTime 和 beforeId。before、after 为 JSON 文本。审计仅包含本租户的操作，追踪字段为 trace_id。
 
 问答与会话端点维持原结构。无可读库时直接返回无依据答复。授权查询失败返回 503，不以公开权限降级。已撤权的受限会话在服务端替换标题、隐藏相关消息及引用。
+
+## 2026-12-22 v1.3 CR-01 第二轮定稿
+
+问答接口及 V11 表结构不变。规范词仅内部检索使用，原问与证据原文不改。候选分量、覆盖与去留原因仅合成评测可记录，不向客户端返回。限定编号题只计范围内证据。

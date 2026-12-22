@@ -9,7 +9,7 @@
 - **v1.1 状态**　2026-12-21 [本地整版验收通过](versions/v1.1/verification.md#acceptance)，未发布。定稿 `455e6f2`，REL-04 人工确认 71/71，两次重算一致。REL-03 金额误答保留，CR-02 延期。
 - **上一版**　2026-12-20 v1.0 [本地基线复验通过](versions/v1.0/retest.md)，尚未发布。18 项中 11 项实测通过，7 项结合故障或延迟注入通过。[复验摘录](versions/v1.0/retest-evidence.txt)与[首轮失败记录](versions/v1.0/verification.md)分开保存。
 - **后续观察**　小数点后换行可能影响金额理解，两个实例并发初始化同一管理员会触发唯一约束，窄屏管理页需经问答侧栏退出。见[复验报告末节](versions/v1.0/retest.md)。三项均未变更现有约定。
-- **下一项**　v1.3 [首轮验收](versions/v1.3/verification.md) 未通过，保留默认向量与关闭引用过滤。待决定 [CR-01](versions/v1.3/changes.md)。禁止在已揭盲保留集上继续调参。人工评分尚未完成。
+- **下一项**　v1.3 [首轮验收](versions/v1.3/verification.md) 未通过，保留默认向量与关闭引用过滤。已批准 [CR-01](versions/v1.3/changes.md)，按[第二轮定稿](versions/v1.3/detailed-design.md#round2)实施。禁止在已揭盲保留集上继续调参。人工评分尚未完成。
 
 - **REL-04 复核准备**　`7b5a26c`、`33cfdfb` 提供预判。正式采用用户[导出文件](versions/v1.1/review.json)，71 组对应 162 条唯一追踪记录。[质量报告](versions/v1.1/baseline.md)按原标准重算，未改原始样本。
 - **ACL-01～03 依赖准备**　`46f6e96` 隔离 PostgreSQL 17 按 V1～V10 SQL 建库，两租户合成记录写入通过。未运行 V11 或应用鉴权。开工条件按下方 CR-01 更新。
@@ -36,7 +36,7 @@ v1.2 [交付说明书](versions/v1.2/delivery.md) `8bff096`，含本版实际界
 | v1.0 | 2026-12-20 | 2026-12-27 | 2026-12-20 | — | 原估 8～12 小时，首轮失败后修复与复验另估 4～6 小时。提前完成本地验收，无独立工时记录，暂不调整后续预测 |
 | v1.1 | 2026-12-20 | 2027-02-14 | 2026-12-21 | — | 原估 30～42 小时，REL-05 新增 36～54，合计 66～96。按 7 周预测，区间 02-07 至 02-21，尚无可核实工时 |
 | v1.2 | 2026-12-21 | 2027-03-14 | 2026-12-21 | — | 并行提前开工和本地验收，无独立工时记录，未发布 |
-| v1.3 | 2026-12-21 | 2027-02-21（条件预测） | — | — | 原估 36～60 小时，原顺延预测 2027-04-11。前版提前验收，现估 60～84 小时，原假设 2026-12-28 开工，提前启动后待校准、每周有效 10 小时 |
+| v1.3 | 2026-12-21 | 2027-02-21（条件预测） | — | — | 原估 36～60 小时，原顺延预测 2027-04-11。前版提前验收，现估 60～84 小时，原假设 2026-12-28 开工，提前启动后待校准、每周有效 10 小时。12-22 批准 CR-01 另增 18～28 小时，依赖新样本独立审核 |
 | v1.4 | — | 2027-05-02 | — | — | 备用模型环境 |
 | v2.0 | — | 2027-06-06 | — | — | 订单和物流联调 |
 | v2.1 | — | 2027-07-11 | — | — | 售后确认与结果查询 |
@@ -51,7 +51,7 @@ v1.2 [交付说明书](versions/v1.2/delivery.md) `8bff096`，含本版实际界
 | [v1.0](02-requirements.md) | 已验收，未发布 | [03 概要设计](03-design.md)，`d6df54d`、`67576e9` | [首轮](versions/v1.0/verification.md) → [复验通过](versions/v1.0/retest.md) |
 | [v1.1](versions/v1.1/requirements.md) | 需求定稿 | [概要设计定稿](versions/v1.1/design.md) `455e6f2` | [REL-01、02 分项通过](versions/v1.1/verification.md)，REL-03 已测有反例，REL-05 本地通过，REL-04 人工判分完成，本地验收通过，未发布 |
 | [v1.2](versions/v1.2/requirements.md) | 需求定稿 | [设计定稿](versions/v1.2/design.md) `04e9f36` | [交付说明书](versions/v1.2/delivery.md)，本地验收通过，未发布 |
-| [v1.3](versions/v1.3/requirements.md) | 需求定稿 `5f35d2f` | [概要设计定稿](versions/v1.3/design.md) · [详细设计及待评审提案](versions/v1.3/detailed-design.md) | [交付说明书](versions/v1.3/delivery.md)，首轮未通过 |
+| [v1.3](versions/v1.3/requirements.md) | 需求定稿 `5f35d2f` | [概要设计定稿](versions/v1.3/design.md) · [详细设计及第二轮定稿](versions/v1.3/detailed-design.md) | [交付说明书](versions/v1.3/delivery.md)，首轮未通过 |
 | [v1.4](versions/v1.4/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
 | [v2.0](versions/v2.0/requirements.md) | 需求草案 | 待编写 | 无交付记录 |
 | [v2.1](versions/v2.1/requirements.md) | 需求草案 | 待编写 | 无交付记录 |

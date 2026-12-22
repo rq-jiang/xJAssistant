@@ -199,3 +199,7 @@ GROUP BY r.tenant_id, r.revision;
 正式对照参数见[冻结清单](../verification/v1.3/lock.json)。仅在隔离评测环境启用 synthetic-evaluation 配置，此配置记录合成片段标识。普通环境检查 RET_INPUT 的路径、调用次数及分段字节数，RET_USAGE 的 promptTokens 来自 Ollama。unknown 表示计量缺失，禁止以零补齐。按追踪号关联两者，观察 rag.retrieval.requests 的 lexical_timeout、rank_timeout 和 revision_changed 以及 rag.prompt.unknown。排查时勿附带用户原文、登录信息或成员列表。
 
 未达标时保持 RAG_RETRIEVAL_MODE=vector 和 RAG_CITATION_FILTER_ENABLED=false。隔离环境回退需重启全部候选实例，保持同一 V11 授权库和原知识版本。模式和过滤配置参与缓存指纹。先用受限账号验证历史遮蔽，再用有权账号核对历史版本、正文、完整来源及新问答。遇到越权立即封闭受影响读取。禁止绕过鉴权或手工改写历史来源。
+
+## 2026-12-22 v1.3 CR-01 第二轮定稿
+
+隔离候选使用 ranked 与引用过滤，规则版本隔离缓存。先做扩词、连续评分和覆盖对照。新保留题未审核不运行正式组。新结果独立存放，禁止覆盖首轮。质量或权限退化按上节回退，关闭两个开关并复验。
