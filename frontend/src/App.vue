@@ -1,4 +1,6 @@
 <script setup>
+import OrderChoice from './OrderChoice.vue'
+import { matchItems } from './aftercareMatch.js'
 import Aftercare from './Aftercare.vue'
 import Access from './Access.vue'
 import Diagnostics from './Diagnostics.vue'
@@ -6,6 +8,23 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 
 const props = defineProps({ initialNotice: { type: String, default: '' } })
 const emit = defineEmits(['logout'])
+const aftercare = ref(null)
+const choice = ref(null)
+async function suggestOrder(session, text) {
+  const question = session.messages.at(-2)
+  const reply = session.messages.at(-1)
+  const intent = question?.content.match(/^【模拟订单】(退货|换货)咨询$/)
+  if (!intent || !reply.content.startsWith('【模拟订单】请核对要办理')) return
+  const kind = intent[1] === '退货' ? 'RETURN' : 'EXCHANGE'
+  const result = { id:reply.id, rows:[], error:'' }
+  try {
+    const base = '/api/sessions/'+session.id+'/aftercare'
+    const info = await api(base)
+    if (!info.enabled || !info.write) result.error = '当前账号暂不能办理售后，请联系人工客服。'
+    else result.rows = matchItems(text, kind, await api(base+'/items'), true)
+  } catch { result.error = '暂时无法查询售后商品，请稍后再试。' }
+  if (currentId.value === session.id) choice.value = result
+}
 const sessionLifetime = new AbortController()
 const sessions = ref([])
 const currentId = ref(null)
@@ -254,6 +273,7 @@ function stopStream() {
 async function sendMessage() {
   const content = draft.value.trim()
   if (!content || busy.value) return
+  choice.value = null
   const previousSession = currentSession.value
   const previousId = currentId.value
   const optimisticMessage = {
@@ -374,6 +394,7 @@ async function sendMessage() {
     if (buffer.trim()) handleFrame(buffer)
     if (!finalSession) throw new Error('流式响应意外中断，请稍后重试。')
     updateSession(finalSession)
+    await suggestOrder(finalSession, content)
     await nextTick()
     messagesEl.value?.scrollTo({ top: messagesEl.value.scrollHeight, behavior: 'smooth' })
   } catch (e) {
@@ -506,7 +527,7 @@ onMounted(async () => {
         <span class="assistant-label"><i></i> 专属服务</span>
       </div>
       <div class="topbar-actions">
-        <Aftercare v-if="currentId" :key="currentId" :session="currentId" :api="api" />
+        <Aftercare ref="aftercare" v-if="currentId" :key="currentId" :session="currentId" :api="api" />
         <span class="service-status"><i></i> 服务在线</span>
         <button class="new-conversation mobile-new-chat" type="button" :disabled="busy" @click="createSession"><span>＋</span> 新对话</button>
       </div>
@@ -528,6 +549,8 @@ onMounted(async () => {
         >
           <div v-if="message.role === 'assistant'" class="message-author">客服助手</div>
           <div class="message-body">{{ message.content }}</div>
+          <OrderChoice v-if="choice && choice.id === message.id" :choice="choice"
+            @pick="aftercare?.open($event)" @manual="aftercare?.open()" />
           <div v-if="message.role === 'assistant' && message.citations?.length" class="message-citations">
             <div class="citation-heading">参考资料</div>
             <div v-for="(citation, index) in message.citations" :key="`${citation.documentId}-${citation.chunkIndex}`" class="citation-item">

@@ -27,10 +27,22 @@ async function refresh(){
   await load()
   if (info.value.write) items.value = await props.api(base+'/items')
 }
-function open(){
+function open(row){
+  if (busy.value) return
   modal.value.showModal()
-  run(refresh)
+  run(async () => {
+    selection.value = ''
+    reason.value = ''
+    quantity.value = 1
+    await refresh()
+    if (!row || !info.value.write) return
+    const index = items.value.findIndex(i => i.line === row.line && i.kind === row.kind &&
+      i.product === row.product && i.suffix === row.suffix)
+    if (index < 0) error.value = '订单信息已变化，请重新选择。'
+    else selection.value = index
+  })
 }
+defineExpose({ open })
 function prepare(){
   const { line,kind } = item.value
   run(async () => {
@@ -56,7 +68,7 @@ function act(op,d){
 }
 </script>
 <template>
-  <button v-if="info.enabled" type="button" class="aft-open" @click="open">模拟售后</button>
+  <button v-if="info.enabled" type="button" class="aft-open" @click="open()">模拟售后</button>
   <dialog ref="modal" aria-label="模拟退换货" @cancel="preview && $event.preventDefault()">
     <header><strong>模拟退换货</strong><button v-if="!preview" :disabled="busy" @click="modal.close()">关闭</button></header>
     <p>仅处理合成订单 · 时间为北京时间</p>
