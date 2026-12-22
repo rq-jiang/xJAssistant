@@ -1,9 +1,12 @@
+const r2=process.argv.includes('--round2')
+const folder=r2?'round2/':''
+const batch='./'+folder
 import assert from 'node:assert/strict'
 import { readFileSync,readdirSync,writeFileSync } from 'node:fs'
 
 const root=new URL('../../',import.meta.url)
-const evidence=new URL('docs/versions/v1.3/evidence/',root)
-const lock=JSON.parse(readFileSync(new URL('./lock.json',import.meta.url)))
+const evidence=new URL('docs/versions/v1.3/'+folder+'evidence/',root)
+const lock=JSON.parse(readFileSync(new URL(batch+'lock.json',import.meta.url)))
 const src=readFileSync(new URL('src/main/java/com/acme/support/knowledge/generation/RagAnswerProvider.java',root),'utf8')
 const literal=name=>src.split(name+'="""\n')[1].split('"""')[0].replace(/^ +/gm,'')
 const system=literal('SYSTEM_PROMPT'),prompt=literal('String prompt')
@@ -50,7 +53,7 @@ for(const file of readdirSync(evidence).filter(f=>f.startsWith('formal-')).sort(
     const query=await count(sequence(system,r.question))
     const hist=await count(sequence(system,r.question,history))
     // The measured terminal count is the last step. Replay selected totals independently.
-    const replay=r.round===1 && ['direct1','follow1','hold-direct1','hold-follow1'].includes(r.id)
+    const replay=r.round===1 && ['direct1','follow1','hold-direct1','hold-follow1'].includes(r.id.replace(/^r2-/,''))
       ?await count(sequence(system,r.question,history,context),true):null
     records.push({trace:r.trace,mode:header.mode,id:r.id,round:r.round,template,system:sys-template,
       query:query-sys,history:hist-query,evidence:r.tokens-hist,total:r.tokens,replay,

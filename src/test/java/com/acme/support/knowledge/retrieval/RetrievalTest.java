@@ -68,4 +68,47 @@ class RetrievalTest {
                 List.of(device,procurement),List.of(procurement,device),6,1200,true,Long.MAX_VALUE);
         assertEquals(device.chunkId(),decision.selection().hits().getFirst().chunkId());
     }
+
+    private EvidenceSelector.Decision rank(String q,List<AnswerCitation> v,List<AnswerCitation> l,int budget) {
+        return EvidenceSelector.select(QueryPlanner.plan(q,List.of()),v,l,6,budget,true,Long.MAX_VALUE);
+    }
+
+    @Test void aliasAndContinuousScoreRecoverSecondSemanticCandidate() {
+        var wrong=hit("招待报销","由财务主管签字");
+        var right=hit("差旅报销","由部门经理签字");
+        var q="出差的费用报账要谁签名？";
+        assertTrue(Relevance.terms(q).containsAll(List.of("出差","差旅","报销")));
+        var r=rank(q,List.of(wrong,right),List.of(),1200);
+        assertEquals(right,r.ranked().getFirst());
+        assertEquals(List.of(right.chunkId()),r.selection().hits().stream().map(AnswerCitation::chunkId).toList());
+        assertTrue(r.diagnostics().contains("no_coverage"));
+        assertFalse(r.diagnostics().contains("部门经理"));
+        assertEquals(.86,Relevance.score(Relevance.features(q),.8,1,1,.5),1e-10);
+    }
+
+    @Test void lexicalOnlyAndDifferentFieldsPerTopicMustBeCovered() {
+        var leave=hit("年假","提前申请");
+        var equipment=hit("设备借用","电脑归还地点为前台");
+        var q="年假要提前多久，电脑归还地点在哪里？";
+        var r=rank(q,List.of(leave),List.of(equipment),1200);
+        assertEquals(2,r.selection().hits().size());
+        assertTrue(rank(q,List.of(leave),List.of(),1200).selection().insufficient());
+        assertTrue(rank(q,List.of(leave),List.of(equipment),100).selection().insufficient());
+    }
+
+    @Test void noTermsOrNearTiePreserveTwoUnlessTopicsConflict() {
+        assertEquals(2,rank("相关事项",List.of(third,second),List.of(),1200).selection().hits().size());
+        assertTrue(rank("相关事项",List.of(first,hit("培训","学习报告")),List.of(),1200).selection().insufficient());
+        assertEquals(1,rank("相关事项",List.of(first,first),List.of(),1200).selection().hits().size());
+    }
+
+    @Test void shorterAlternativeCanCompleteCoverage() {
+        var big=hit("年假","年假"+"规则".repeat(30));
+        var small=hit("年假","年假");
+        var pc=hit("电脑","电脑");
+        int budget=EvidenceSelector.upperBound(EvidenceSelector.context(List.of(small,pc)));
+        var result=rank("年假和电脑",List.of(big,small,pc),List.of(big),budget);
+        assertEquals(2,result.selection().hits().size());
+        assertTrue(result.selection().hits().stream().noneMatch(h->h.chunkId().equals(big.chunkId())));
+    }
 }

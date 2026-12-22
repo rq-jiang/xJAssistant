@@ -1,16 +1,19 @@
+const r2=process.argv.includes('--round2')
+const folder=r2?'round2/':''
+const batch='./'+folder
 import assert from 'node:assert/strict'
 import { readFileSync,writeFileSync,readdirSync,existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { samples } from '../v1.1/samples.mjs'
-import { holdout,digest } from './holdout.mjs'
+const {holdout,digest}=await import(batch+'holdout.mjs')
 
-const base=new URL('../../docs/versions/v1.3/',import.meta.url)
+const base=new URL('../../docs/versions/v1.3/'+folder,import.meta.url)
 const read=name=>readFileSync(new URL(name,base),'utf8')
 const write=(name,value)=>writeFileSync(new URL(name,base),value)
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex')
-const lock=JSON.parse(readFileSync(new URL('./lock.json',import.meta.url)))
+const lock=JSON.parse(readFileSync(new URL(batch+'lock.json',import.meta.url)))
 const questions=samples.map(q=>({...q,direct:q.evidence.map(e=>e.section.split(' ')[0]),
-  supplement:['direct1','rewrite1','code1'].includes(q.id)?['FE-02']:[]})).concat(holdout)
+  supplement:['direct1','rewrite1',...(r2?[]:['code1'])].includes(q.id)?['FE-02']:[]})).concat(holdout)
 assert.equal(lock.samples,hash(questions))
 assert.equal(lock.holdout,digest)
 const traces=new Set(),items={}, details=[], files=[], lines=['# v1.3 同期对照','']
@@ -71,7 +74,7 @@ function load(mode){
   })
 }
 const a=load('vector'),b=load('ranked')
-const review='review-v1.3.json'
+const review=r2?'review-v1.3-r2.json':'review-v1.3.json'
 if(existsSync(new URL(review,base))){
   const grades=JSON.parse(read(review))
   assert.deepEqual(Object.keys(grades).sort(),Object.keys(items).sort())
@@ -87,7 +90,7 @@ lines.push(...files.map(n=>'[原始记录 '+n+'](evidence/'+n+')'),'',
   '[逐轮排序与分子分母](details.json) · [人工复核](review.html) 共 '+Object.keys(items).length+' 组。','',
   '每组预热 1 次，前置轮另存于 previous。混合与重排取新路径同次召回的前六位，送模统计实际数量。表内命中、覆盖和精确率仅计可答题，无关率计全部目标轮。','')
 for(const hold of [false,true]){
-  const select=xs=>xs.filter(r=>r.id.startsWith('hold-')===hold)
+  const select=xs=>xs.filter(r=>r.id.startsWith(r2?'r2-hold-':'hold-')===hold)
   const left=select(a), right=select(b)
   lines.push('## '+(hold?'保留集':'调优集'),'',
     '|阶段|命中|全覆盖|直接数|Precision@6|无关占比|空列表|无答案误召回|',
@@ -101,6 +104,12 @@ for(const hold of [false,true]){
       count(ans,t=>t.direct),ratio(count(ans,t=>t.relevant),6*ans.length),ratio(noise,size),
       rows.filter(r=>!r[k].order.length).length,ratio(unknown.filter(r=>r[k].order.length).length,unknown.length)].join('|')+'|')
     return size?noise/size:null
+  }
+  if(r2 && !hold){
+    const legacy=(rows,k)=>sum(rows.filter(r=>!r.unknown).map(r=>r[k].relevant+
+      Number(r.id==='code1' && r[k].order.includes('FE-02'))))
+    lines.push('|旧标注向量（仅对照）|—|—|—|'+ratio(legacy(left,'sent'),540)+'|—|—|—|',
+      '|旧标注重排（仅对照）|—|—|—|'+ratio(legacy(right,'top'),540)+'|—|—|—|')
   }
   const initial=stage('同期向量送模',left,'sent')
   stage('新路径向量',right,'vector')
@@ -136,7 +145,7 @@ for(const hold of [false,true]){
     lines.push('')
   }
 }
-const html=read('../../../verification/v1.1/review.html').replaceAll('v1.1','v1.3').replaceAll('review.json',review)
+const html=read((r2?'../':'')+'../../../verification/v1.1/review.html').replaceAll('v1.1','v1.3').replaceAll('review.json',review)
   .replace('实际候选','实际送模片段').replace('AI 建议仅供参考。','')
   .replace('/*ITEMS*/{}',()=>JSON.stringify(items).replaceAll('<','\\u003c'))
 write('review.html',html)

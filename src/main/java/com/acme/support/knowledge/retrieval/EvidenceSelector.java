@@ -9,7 +9,7 @@ public final class EvidenceSelector {
     private EvidenceSelector() {}
 
     public record Selection(List<AnswerCitation> hits,boolean degraded,boolean insufficient) {}
-    private record Candidate(AnswerCitation hit,double fusion,int overlap,Set<String> codes) {}
+    private record Candidate(AnswerCitation hit,double fusion,double score,Set<String> coverage,Relevance.Features features) {}
     private static final Pattern MONEY=Pattern.compile("(?<![0-9.])[0-9]+(?:\\.[0-9]+)?\\s*万?元");
     private static final Pattern NEGATIVE=Pattern.compile("(?:未|不|没有|未经)(?:获|经|通过)?审批");
 
@@ -40,7 +40,7 @@ public final class EvidenceSelector {
         return List.copyOf(out);
     }
 
-    public record Decision(List<AnswerCitation> fused,List<AnswerCitation> ranked,Selection selection) {}
+    public record Decision(List<AnswerCitation> fused,List<AnswerCitation> ranked,Selection selection,String diagnostics) {}
 
     public static Decision select(QueryPlanner.Plan plan,List<AnswerCitation> vector,List<AnswerCitation> lexical,
                                   int max,int budget,boolean rerank,long deadline) {
@@ -53,7 +53,12 @@ public final class EvidenceSelector {
                 scores.merge(hit.chunkId(),1.0/(61+i),Double::sum);
             }
         }
-        var terms=QueryPlanner.terms(plan.query());
+        var query=Relevance.features(plan.query());
+        var parts=Arrays.stream(plan.query().split("[，,；;？?]|以及|并且"))
+                .map(Relevance::features).filter(f->!f.topics().isEmpty()).toList();
+        var required=plan.codes().isEmpty()?query.topics():plan.codes();
+        Map<UUID,Double> semantic=new HashMap<>();
+        for(var h:vector) semantic.put(h.chunkId(),Math.clamp(h.score(),0,1));
         var amounts=amounts(plan.query());
         var candidates=new ArrayList<Candidate>();
         for(var hit:unique.values()) {
@@ -66,43 +71,116 @@ public final class EvidenceSelector {
             var values=amounts(body);
             if (!amounts.isEmpty() && !values.isEmpty() && Collections.disjoint(amounts,values)) continue;
             if (NEGATIVE.matcher(plan.query()).find() && body.contains("已审批") && !NEGATIVE.matcher(body).find()) continue;
-            int overlap=0;
-            for (var term:terms) overlap+=heading.contains(term)?3:body.contains(term)?2:0;
-            // A single generic heading match must not outweigh a semantic first hit with body support.
-            if (!vector.isEmpty() && vector.getFirst().chunkId().equals(hit.chunkId())) overlap+=2;
-            candidates.add(new Candidate(hit,scores.get(hit.chunkId()),overlap,codes));
+            var features=Relevance.features(text);
+            double v=semantic.getOrDefault(hit.chunkId(),0.0);
+            double t=Relevance.fraction(query.topics(),features.topics());
+            double a=Relevance.fraction(query.actions(),features.actions());
+            double f=scores.get(hit.chunkId());
+            double score=Relevance.score(query,v,t,a,f*61/2);
+            Set<String> coverage=new TreeSet<>(codes);
+            if(plan.codes().isEmpty()) {
+                for(String topic:query.topics()) {
+                    if(!features.topics().contains(topic)) continue;
+                    boolean complete=parts.size()>1
+                            ?parts.stream().filter(p->p.topics().contains(topic)).allMatch(p->features.actions().containsAll(p.actions()))
+                            :features.actions().containsAll(query.actions());
+                    if(complete) coverage.add(topic);
+                }
+            }
+            candidates.add(new Candidate(hit,f,score,coverage,features));
         }
         candidates.sort(Comparator.comparingDouble(Candidate::fusion).reversed().thenComparing(c->c.hit.chunkId()));
         var fused=candidates.stream().map(Candidate::hit).toList();
         boolean timeout=rerank && System.nanoTime()>deadline;
         if(rerank && !timeout) {
-            candidates.sort(Comparator.comparingInt(Candidate::overlap).reversed());
+            candidates.sort(Comparator.comparingDouble(Candidate::score).reversed());
             timeout=System.nanoTime()>deadline;
             if(timeout) candidates.sort(Comparator.comparingDouble(Candidate::fusion).reversed().thenComparing(c->c.hit.chunkId()));
         }
         var ranked=candidates.stream().map(Candidate::hit).toList();
         List<AnswerCitation> selected=new ArrayList<>();
-        Set<String> needed=new HashSet<>(plan.codes());
-        Set<String> seen=new HashSet<>();
-        int peak=candidates.stream().mapToInt(Candidate::overlap).max().orElse(0);
-        for (var c:candidates) {
-            if (!plan.codes().isEmpty() && Collections.disjoint(c.codes,needed)) continue;
-            if (plan.codes().isEmpty() && rerank) {
-                if (peak>0 && (c.overlap==0 || c.overlap*2<peak)) continue;
-                if (peak==0 && !selected.isEmpty()) break;
+        boolean insufficient=false;
+        if (!required.isEmpty() && !candidates.isEmpty()) {
+            var remaining=new TreeSet<>(required);
+            while(!remaining.isEmpty() && selected.size()<max) {
+                Candidate best=null;
+                int gain=0;
+                for(var c:candidates) {
+                    int n=(int)c.coverage.stream().filter(remaining::contains).count();
+                    if(n>gain && fits(selected,c.hit,budget)) { best=c; gain=n; }
+                }
+                if(best==null) break;
+                selected.add(best.hit);
+                remaining.removeAll(best.coverage);
             }
-            if (!seen.add(c.hit.excerpt().strip()) && c.codes.isEmpty()) continue;
-            if (selected.size()==max) break;
-            var proposed=new ArrayList<>(selected);
-            proposed.add(c.hit);
-            if (upperBound(context(proposed))>budget) {
-                if (selected.isEmpty() || !needed.isEmpty()) return new Decision(fused,ranked,new Selection(List.of(),timeout,true));
-                continue;
+            if(!remaining.isEmpty()) {
+                selected.clear();
+                insufficient=!alternative(candidates,0,required,selected,max,budget,deadline);
             }
-            selected.add(c.hit);
-            needed.removeAll(c.codes);
+            // Remove redundant coverage, keeping the higher-ranked choices.
+            for(int i=selected.size()-1;i>=0;i--) {
+                var other=new HashSet<>(selected);
+                other.remove(selected.get(i));
+                var missing=new HashSet<>(required);
+                for(var c:candidates) if(other.contains(c.hit)) missing.removeAll(c.coverage);
+                if(missing.isEmpty()) selected.remove(i);
+            }
+            selected.sort(Comparator.comparingInt(ranked::indexOf));
+        } else if(!candidates.isEmpty()) {
+            var first=candidates.getFirst();
+            boolean close=candidates.size()>1 && first.score-candidates.get(1).score<=.08;
+            boolean uncertain=close || lexical.isEmpty();
+            if(uncertain && candidates.size()>1 && !first.features.topics().isEmpty()
+                    && !candidates.get(1).features.topics().isEmpty()
+                    && Collections.disjoint(first.features.topics(),candidates.get(1).features.topics())) {
+                insufficient=true;
+            } else {
+                Set<String> seen=new HashSet<>();
+                for(var c:candidates) {
+                    if(selected.size()>=Math.min(max,uncertain?2:1)) break;
+                    if(seen.add(c.hit.excerpt().strip()) && fits(selected,c.hit,budget)) selected.add(c.hit);
+                }
+                insufficient=selected.isEmpty();
+            }
         }
-        boolean partial=!selected.isEmpty() && !needed.isEmpty();
-        return new Decision(fused,ranked,new Selection(partial?List.of():numbered(selected),timeout,partial));
+        return new Decision(fused,ranked,new Selection(insufficient?List.of():numbered(selected),timeout,insufficient),
+                diagnostics(candidates,semantic,query,selected,insufficient));
+    }
+
+    private static String diagnostics(List<Candidate> candidates,Map<UUID,Double> semantic,
+            Relevance.Features query,List<AnswerCitation> selected,boolean insufficient) {
+        var log=new StringJoiner(",");
+        for(var c:candidates) {
+            String reason=insufficient?"incomplete":selected.contains(c.hit)?"sent":
+                    c.coverage.isEmpty()?"no_coverage":"redundant";
+            log.add(c.hit.chunkId()+":"+semantic.getOrDefault(c.hit.chunkId(),0.0)+":"+
+                    Relevance.fraction(query.topics(),c.features.topics())+":"+
+                    Relevance.fraction(query.actions(),c.features.actions())+":"+c.fusion*61/2+":"+
+                    c.score+":"+c.coverage.size()+":"+reason);
+        }
+        return log.toString();
+    }
+
+    private static boolean fits(List<AnswerCitation> selected,AnswerCitation extra,int budget) {
+        var proposed=new ArrayList<>(selected);
+        proposed.add(extra);
+        return upperBound(context(proposed))<=budget;
+    }
+
+    // Only used when greedy coverage fails. Never return a partial set on timeout.
+    private static boolean alternative(List<Candidate> candidates,int start,Set<String> missing,
+            List<AnswerCitation> chosen,int max,int budget,long deadline) {
+        if(missing.isEmpty()) return true;
+        if(chosen.size()==max || System.nanoTime()>deadline) return false;
+        for(int i=start;i<candidates.size();i++) {
+            var c=candidates.get(i);
+            if(Collections.disjoint(c.coverage,missing)||!fits(chosen,c.hit,budget)) continue;
+            var left=new HashSet<>(missing);
+            left.removeAll(c.coverage);
+            chosen.add(c.hit);
+            if(alternative(candidates,i+1,left,chosen,max,budget,deadline)) return true;
+            chosen.removeLast();
+        }
+        return false;
     }
 }

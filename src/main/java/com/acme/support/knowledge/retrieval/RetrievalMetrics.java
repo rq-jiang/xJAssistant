@@ -31,6 +31,10 @@ public class RetrievalMetrics {
                 MDC.get("traceId"),path,ids(vector),ids(lexical),ids(fused),ids(ranked),ids(sent));
     }
 
+    public void breakdown(String details) {
+        if(evaluation) LoggerFactory.getLogger(getClass()).info("RET_SCORE trace={} details={} end",MDC.get("traceId"),details);
+    }
+
     public void generation(Integer count) {
         if(count!=null && count>0) registry.summary("rag.prompt.tokens").record(count);
         else registry.counter("rag.prompt.unknown").increment();

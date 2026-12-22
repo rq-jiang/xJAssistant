@@ -1,3 +1,6 @@
+const r2=process.argv.includes('--round2')
+const folder=r2?'round2/':''
+const batch='./'+folder
 import { strict as assert } from 'node:assert'
 import { appendFileSync, readFileSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -10,7 +13,7 @@ import { document,samples,snapshot } from '../v1.1/samples.mjs'
 const [stage,mode]=process.argv.slice(2)
 assert.ok(['tune','formal'].includes(stage) && ['vector','ranked'].includes(mode))
 const questions=samples.map(q=>({...q,direct:q.evidence.map(e=>e.section.split(' ')[0]),
-  supplement:['direct1','rewrite1','code1'].includes(q.id)?['FE-02']:[]}))
+  supplement:['direct1','rewrite1',...(r2?[]:['code1'])].includes(q.id)?['FE-02']:[]}))
 const root=resolve(import.meta.dirname,'../..')
 const jar=resolve(root,'target/enterprise-support-chat-0.1.0.jar')
 const sha=data=>createHash('sha256').update(data).digest('hex')
@@ -22,14 +25,14 @@ assert.equal(models.length,2)
 const config={build,snapshot,models,ollama:(await local('version')).version,concurrency:1,temperature:0.2,topK:6,minScore:0.35,
   maxCandidates:12,chunkBudget:6,byteBound:1200,cache:false,think:false,maxTokens:512}
 if(stage==='formal') {
-  const {holdout,digest}=await import('./holdout.mjs')
-  assert.equal(digest,readFileSync(new URL('./holdout.sha256',import.meta.url),'utf8').trim())
+  const {holdout,digest}=await import(batch+'holdout.mjs')
+  assert.equal(digest,readFileSync(new URL(batch+'holdout.sha256',import.meta.url),'utf8').trim())
   questions.push(...holdout)
   config.holdout=digest
   config.samples=sha(JSON.stringify(questions))
-  assert.deepEqual(config,JSON.parse(readFileSync(new URL('./lock.json',import.meta.url),'utf8')))
+  assert.deepEqual(config,JSON.parse(readFileSync(new URL(batch+'lock.json',import.meta.url),'utf8')))
 }
-const output=resolve(root,'docs/versions/v1.3/evidence')
+const output=resolve(root,'docs/versions/v1.3/'+folder+'evidence')
 mkdirSync(output,{recursive:true})
 async function evaluate(env) {
   const {gateway,sql,dir,run}=env
@@ -55,6 +58,7 @@ async function evaluate(env) {
     row.path=input.path
     row.input=input
     row.tokens=input.generation==='0'?0:Number(usage.promptTokens)||null
+    if(r2) row.breakdown=fields(lines.find(l=>l.includes('RET_SCORE'))||'').details||''
     row.route=retrieval.path
     for (const key of ['vector','lexical','fused','ranked','sent'])
       row[key]=(retrieval[key]||'').split(',').filter(Boolean).map(id=>byId.get(id).index)
@@ -104,7 +108,15 @@ async function evaluate(env) {
     if(!round) assert.ok(!target.error,target.error)
   }
   await measure(questions[0],0)
-  assert.ok((await local('ps')).models.length>=2)
+  const resident=async()=>new Set((await local('ps')).models.map(m=>m.name))
+  if(!(await resident()).has('bge-m3:latest')){
+    const warm=await fetch('http://127.0.0.1:11434/api/embed',{method:'POST',
+      body:JSON.stringify({model:'bge-m3:latest',input:'预热',keep_alive:'10m'})})
+    assert.ok(warm.ok)
+    await warm.arrayBuffer()
+  }
+  const active=await resident()
+  assert.ok(models.every(([name])=>active.has(name)),'both frozen models must be active')
   for(let round=1;round<=(stage==='formal'?3:1);round++) {
     assert.equal(sql("select published_version_id from knowledge_document where id='"+doc.id+"'"),job.documentVersionId)
     for(const q of questions) await measure(q,round)

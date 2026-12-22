@@ -57,7 +57,7 @@ public class KnowledgeRetriever {
     }
 
     public String embeddingModelKey() {
-        return embeddings.modelKey()+":"+embeddings.dimensions()+":"+mode+":"+max+":"+budget+":"+filter+":"+minScore+":"+topK;
+        return Relevance.VERSION+":"+embeddings.modelKey()+":"+embeddings.dimensions()+":"+mode+":"+max+":"+budget+":"+filter+":"+minScore+":"+topK;
     }
 
     public List<AnswerCitation> retrieve(String question, AccessScope scope, float[] vector) {
@@ -93,7 +93,7 @@ public class KnowledgeRetriever {
     }
 
     private List<AnswerCitation> lexicalHits(QueryPlanner.Plan plan,AccessScope scope) {
-        var terms=QueryPlanner.terms(plan.query());
+        var terms=Relevance.terms(plan.query());
         if (terms.isEmpty()) return List.of();
         jdbc.execute("SET LOCAL statement_timeout = '300ms'");
         return jdbc.query("""
@@ -143,6 +143,7 @@ public class KnowledgeRetriever {
         }
         var result=EvidenceSelector.select(plan,channels.vector,channels.lexical,max,budget,mode.equals("ranked"),
                 System.nanoTime()+100_000_000L);
+        metrics.breakdown(result.diagnostics());
         var selection=result.selection();
         boolean degraded=fallback || channels.stale || selection.degraded();
         metrics.candidates(channels.vector,channels.lexical,result.fused(),result.ranked(),selection.hits(),
