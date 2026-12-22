@@ -68,10 +68,10 @@ function modelProxy(real) {
   return { server, calls, control, resume: gate.resolve }
 }
 
-export async function isolated(mode, test, { cache = true, suite = "rel01", upgrade = false, seedV10, retrieval } = {}) {
+export async function isolated(mode, test, { cache = true, suite = "rel01", upgrade = false, seedV10, retrieval, fallbackPort } = {}) {
   assert.ok(['fixed', 'real'].includes(mode))
   assert.ok(process.env.JAVA_HOME, '请设置 JAVA_HOME 指向 JDK 21')
-  assert.match(suite,/^(rel0[1-5]|acl0[1-3]|ret0[1-7])$/)
+  assert.match(suite,/^(rel0[1-5]|acl0[1-3]|ret0[1-7]|mod01)$/)
   const run = suite + randomBytes(6).toString('hex')
   const password = randomBytes(16).toString('hex')
   const dir = mkdtempSync(resolve(tmpdir(), run))
@@ -149,6 +149,11 @@ export async function isolated(mode, test, { cache = true, suite = "rel01", upgr
       assert.ok(['vector','hybrid','ranked'].includes(retrieval))
       Object.assign(settings,{SPRING_PROFILES_ACTIVE:'synthetic-evaluation',RAG_RETRIEVAL_MODE:retrieval,
         RAG_CITATION_FILTER_ENABLED:String(retrieval!=='vector')})
+    }
+    if(fallbackPort) {
+      assert.ok(suite==='mod01' && mode==='fixed' && retrieval && Number.isInteger(fallbackPort))
+      Object.assign(settings,{RAG_FALLBACK_ENABLED:'true',RAG_FALLBACK_URL:url(fallbackPort),
+        RAG_FALLBACK_MODEL:'local-backup',RAG_GENERATION_TIMEOUT:'4s',RAG_PRIMARY_FIRST_TIMEOUT:'1s'})
     }
     const gatewayJar='gateway/target/support-api-gateway-0.1.0.jar'
     if (upgrade) {

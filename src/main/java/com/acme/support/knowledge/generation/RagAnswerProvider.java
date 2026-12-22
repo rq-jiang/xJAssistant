@@ -149,8 +149,9 @@ public class RagAnswerProvider implements AnswerProvider {
         usage.input("generation",SYSTEM_PROMPT,turns.stream().map(OllamaChatModel.ChatTurn::content)
                 .collect(java.util.stream.Collectors.joining()),question,context);
         turns.add(new OllamaChatModel.ChatTurn("user", prompt));
-        String answer=chatModel.stream(SYSTEM_PROMPT, turns, onToken);
-        if (revision>0 && !selection.degraded()) cache(tenantId,() -> {
+        var generation=chatModel.stream(SYSTEM_PROMPT, turns, onToken);
+        String answer=generation.text();
+        if (generation.primary() && revision>0 && !selection.degraded()) cache(tenantId,() -> {
             answerCache.store(scope, revision, question, queryVector, fingerprint, answer, citations);
             return true;
         }, false);

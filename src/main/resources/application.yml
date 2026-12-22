@@ -103,6 +103,10 @@ app:
       think: ${RAG_GENERATION_THINK:false}
       max-tokens: ${RAG_GENERATION_MAX_TOKENS:512}
       timeout: ${RAG_GENERATION_TIMEOUT:180s}
+      first-timeout: ${RAG_PRIMARY_FIRST_TIMEOUT:60s}
+      fallback-enabled: ${RAG_FALLBACK_ENABLED:false}
+      fallback-url: ${RAG_FALLBACK_URL:}
+      fallback-model: ${RAG_FALLBACK_MODEL:}
 info:
   app:
     name: Enterprise Support Chat

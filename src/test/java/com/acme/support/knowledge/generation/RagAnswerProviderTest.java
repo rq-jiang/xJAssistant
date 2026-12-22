@@ -35,7 +35,7 @@ class RagAnswerProviderTest {
         when(cache.isEnabled()).thenReturn(true);
         when(retriever.embedQuery(question)).thenReturn(vector);
         when(retriever.retrieve(question, scope, vector)).thenReturn(sources);
-        when(model.stream(anyString(), anyList(), any())).thenReturn("本轮回答");
+        when(model.stream(anyString(), anyList(), any())).thenReturn(new OllamaChatModel.Generation("本轮回答",true));
 
         var answer = provider.answer(question, List.of(), scope);
 
@@ -54,7 +54,7 @@ class RagAnswerProviderTest {
         when(model.cacheFingerprint(contains("numeric-bypass-v1"))).thenReturn("new");
         when(retriever.embedQuery(question)).thenReturn(vector);
         when(retriever.retrieve(question, scope, vector)).thenReturn(sources);
-        when(model.stream(anyString(), anyList(), any())).thenReturn("回答");
+        when(model.stream(anyString(), anyList(), any())).thenReturn(new OllamaChatModel.Generation("回答",true));
         provider.stream(question, List.of(), scope, ignored -> {});
         verify(cache).findExact(scope, question, "new");
         verify(cache).findSimilar(scope, vector, "new");
@@ -78,7 +78,7 @@ class RagAnswerProviderTest {
         String q = "还要谁审批？";
         when(retriever.embedQuery(q)).thenReturn(vector);
         when(retriever.retrieve(q, scope, vector)).thenReturn(sources);
-        when(model.stream(anyString(), anyList(), any())).thenReturn("主管");
+        when(model.stream(anyString(), anyList(), any())).thenReturn(new OllamaChatModel.Generation("主管",true));
         var history = List.of(turn("怎么申请？"),turn(q));
         assertEquals("主管",provider.answer(q,history,scope).content());
         verifyNoInteractions(cache);
