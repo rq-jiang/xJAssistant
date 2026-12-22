@@ -5,12 +5,12 @@
 ## 当前交接
 
 - **设计图复核**　规范与模板 `2a04ca1`，四版设计图 `8084dd8`。本机 Chrome 通过 Playwright 执行 `node /tmp/xja-render.cjs docs/versions/v{2.1,2.0,1.4,1.3}/{design,detailed-design}.md`（临时脚本逐块调用 Mermaid 11.4.1 render），29/29 生成 SVG，`git diff --check` 通过。v1.3 图示更正为先保存完整依赖再投影展示。仅文档核对，未运行业务测试，不改变各版验收结论。
-- **最后核验点**　`affb463`，v2.2 评审稿。此前 `6f06331`，v2.1-CR-01 模拟通过。此前 `4c6397f`，v2.1 模拟交付。此前 `cc831a2`，v2.1 定稿。此前 `8084dd8`，设计图复核。此前 `3ff6d0e`，v2.1 仅设计评审。此前 `1850920`，v2.0 模拟验收。此前 `b3fec6f`，v2.0 定稿。此前 `687b149`，v1.4 定稿。此前 `22aba75`，第二轮正式对照。此前 `b0725c3`，第二轮单轮回归。此前 `f627668`，v1.3 详细设计补录及第二轮评审稿。此前 `8ef321f`，v1.3 首轮对照未通过。此前 `5f35d2f`，v1.3 定稿。此前 `4c7eed3`，v1.3 设计评审稿，需求评审稿 `62414f7`。此前 `b904bc6`，v1.2 前版验收依赖解除。v1.1 评分 `f4deeb7`、本地验收 `851d265`。此前 `e50cb9a`，v1.3 检索优化需求草案。此前 `33cfdfb`，v1.1 离线判分页。此前 `8bff096`，v1.2 [本地验收记录](versions/v1.2/verification.md)。`04e9f36`，v1.2 需求和设计定稿。此前 `46f6e96`，v1.2 [V10 样本预检](versions/v1.2/preflight.md)。交付模板和完成条件见 `c33931d`。原核验点 `088cd65` 为 v1.2 [设计评审稿](versions/v1.2/design.md)。v1.1 [判分工具补验](versions/v1.1/verification.md) `966702b`。v1.0 业务基线为 `4ec3a78`，v1.0 验收记录 `4469124`。下次从核验点向后检查，含后续台账提交。
+- **最后核验点**　`52c4e05`，v2.2 定稿。此前 `affb463`，v2.2 评审稿。此前 `6f06331`，v2.1-CR-01 模拟通过。此前 `4c6397f`，v2.1 模拟交付。此前 `cc831a2`，v2.1 定稿。此前 `8084dd8`，设计图复核。此前 `3ff6d0e`，v2.1 仅设计评审。此前 `1850920`，v2.0 模拟验收。此前 `b3fec6f`，v2.0 定稿。此前 `687b149`，v1.4 定稿。此前 `22aba75`，第二轮正式对照。此前 `b0725c3`，第二轮单轮回归。此前 `f627668`，v1.3 详细设计补录及第二轮评审稿。此前 `8ef321f`，v1.3 首轮对照未通过。此前 `5f35d2f`，v1.3 定稿。此前 `4c7eed3`，v1.3 设计评审稿，需求评审稿 `62414f7`。此前 `b904bc6`，v1.2 前版验收依赖解除。v1.1 评分 `f4deeb7`、本地验收 `851d265`。此前 `e50cb9a`，v1.3 检索优化需求草案。此前 `33cfdfb`，v1.1 离线判分页。此前 `8bff096`，v1.2 [本地验收记录](versions/v1.2/verification.md)。`04e9f36`，v1.2 需求和设计定稿。此前 `46f6e96`，v1.2 [V10 样本预检](versions/v1.2/preflight.md)。交付模板和完成条件见 `c33931d`。原核验点 `088cd65` 为 v1.2 [设计评审稿](versions/v1.2/design.md)。v1.1 [判分工具补验](versions/v1.1/verification.md) `966702b`。v1.0 业务基线为 `4ec3a78`，v1.0 验收记录 `4469124`。下次从核验点向后检查，含后续台账提交。
 - **v1.2 状态**　2026-12-21 [组织权限与资料隔离](versions/v1.2/delivery.md)本地 8 项通过，未发布。模型使用固定响应，v1.1 独立验收条件已满足。
 - **v1.1 状态**　2026-12-21 [本地整版验收通过](versions/v1.1/verification.md#acceptance)，未发布。定稿 `455e6f2`，REL-04 人工确认 71/71，两次重算一致。REL-03 金额误答保留，CR-02 延期。
 - **上一版**　2026-12-20 v1.0 [本地基线复验通过](versions/v1.0/retest.md)，尚未发布。18 项中 11 项实测通过，7 项结合故障或延迟注入通过。[复验摘录](versions/v1.0/retest-evidence.txt)与[首轮失败记录](versions/v1.0/verification.md)分开保存。
 - **后续观察**　小数点后换行可能影响金额理解，两个实例并发初始化同一管理员会触发唯一约束，窄屏管理页需经问答侧栏退出。见[复验报告末节](versions/v1.0/retest.md)。三项均未变更现有约定。
-- **下一项**　v2.0 [本地模拟学习验收通过](versions/v2.0/delivery.md)，未发布。v2.1 [本地模拟学习验收通过](versions/v2.1/delivery.md)，未发布。v2.2 [评审 D1～D5](versions/v2.2/requirements.md)，待用户确认，未启动开发。
+- **下一项**　v2.0 [本地模拟学习验收通过](versions/v2.0/delivery.md)，未发布。v2.1 [本地模拟学习验收通过](versions/v2.1/delivery.md)，未发布。v2.2 D1～D5 已批准，开发中。
 
 - **REL-04 复核准备**　`7b5a26c`、`33cfdfb` 提供预判。正式采用用户[导出文件](versions/v1.1/review.json)，71 组对应 162 条唯一追踪记录。[质量报告](versions/v1.1/baseline.md)按原标准重算，未改原始样本。
 - **ACL-01～03 依赖准备**　`46f6e96` 隔离 PostgreSQL 17 按 V1～V10 SQL 建库，两租户合成记录写入通过。未运行 V11 或应用鉴权。开工条件按下方 CR-01 更新。
@@ -41,7 +41,7 @@ v1.2 [交付说明书](versions/v1.2/delivery.md) `8bff096`，含本版实际界
 | v1.4 | 2026-12-22 | 2027-05-02 | 2026-12-22 | — | 提前启动，原估 30～42 小时，仅本机模拟备用 |
 | v2.0 | 2026-12-22 | 2027-06-06 | 2026-12-22 | — | 仅本机模拟，真实联调未执行 |
 | v2.1 | 2026-12-22 | 2027-07-11 | 2026-12-22 | — | 原估 48～72 小时，提前完成隔离模拟验收，人工工时未单独计量 |
-| v2.2 | — | 2027-01-31（模拟条件预测） | — | — | 原路线图 2027-07-04，原顺延 2027-08-01。假设 2026-12-28 获批开工，32～44 有效小时，每周 10 小时。真实总验收待定 |
+| v2.2 | 2026-12-23 | 2027-01-31（模拟条件预测） | — | — | 原路线图 2027-07-04，原顺延 2027-08-01。假设 2026-12-28 获批开工，32～44 有效小时，每周 10 小时。真实总验收待定 |
 
 开工、范围变化、阻塞或验收时核对本表。按剩余工时除以近期每周有效投入并向上取整，再加无法重叠的等待周数，更新本版和后续依赖版本。记录调整日期、原预测、新预测和原因。没有可核实的工时就留空，不能用提交次数换算。
 
@@ -56,7 +56,7 @@ v1.2 [交付说明书](versions/v1.2/delivery.md) `8bff096`，含本版实际界
 | [v1.4](versions/v1.4/requirements.md) | 定稿 687b149 | [概要](versions/v1.4/design.md) · [详细设计](versions/v1.4/detailed-design.md) | [本地验收通过](versions/v1.4/delivery.md) |
 | [v2.0](versions/v2.0/requirements.md) | 定稿 b3fec6f | [概要](versions/v2.0/design.md) · [详细设计](versions/v2.0/detailed-design.md) | [模拟验收通过](versions/v2.0/delivery.md) |
 | [v2.1](versions/v2.1/requirements.md) | 定稿 cc831a2 | [概要](versions/v2.1/design.md) · [详细设计](versions/v2.1/detailed-design.md) | [交付说明](versions/v2.1/delivery.md) · 模拟通过，未发布 |
-| [v2.2](versions/v2.2/requirements.md) | 评审稿 3834d07、affb463 | [概要及估算](versions/v2.2/design.md#estimate) · [详细设计](versions/v2.2/detailed-design.md) | [拟验收矩阵](versions/v2.2/verification.md)，未执行 |
+| [v2.2](versions/v2.2/requirements.md) | 定稿 52c4e05 | [概要及估算](versions/v2.2/design.md#estimate) · [详细设计](versions/v2.2/detailed-design.md) | [验收](versions/v2.2/verification.md) · [交付](versions/v2.2/delivery.md)，开发中 |
 
 ### v1.0 历史提交索引
 
