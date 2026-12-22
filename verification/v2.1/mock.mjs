@@ -9,7 +9,7 @@ export async function mock(){
   db.exec('create table results(owner text, id text, body text, primary key(owner,id))')
   const lookup=db.prepare('select body from results where owner=? and id=?')
   const seed=Array.from({length:10},(_,index)=>({
-    line:randomUUID(),suffix:String(1101+index),product:'模拟衬衫',available:2,occupied:1,revision:1,
+    line:randomUUID(),suffix:String(1101+index),product:index===9?'模拟双肩包':'模拟衬衫',available:2,occupied:1,revision:1,
     deadline:Date.now()+168*3600000,reason:'OK'
   }))
   db.exec('create table inventory(line text primary key, body text)')

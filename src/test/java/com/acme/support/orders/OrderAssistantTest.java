@@ -17,6 +17,21 @@ class OrderAssistantTest {
     private final OrderAssistant service=new OrderAssistant(client);
     private OrderAssistant.Request parse(String text){return service.classify(text,List.of(),scope,session,"login");}
 
+    @Test void chatAftercareOnlyGuidesTheOwner(){
+        assertNull(parse("退货规则是什么"));
+        assertEquals("【模拟订单】退货咨询",parse("我想退模拟衬衫").label());
+        assertEquals("退货",parse("这个双肩包我想退").aftercare());
+        assertTrue(parse("取消退货申请").aftercare()==null);
+        assertEquals("换货",parse("尾号1101我要换货").aftercare());
+        assertTrue(service.answer(parse("申请售后"),scope).text().contains("未提交"));
+        when(client.enabled()).thenReturn(true);
+        var now=Instant.now();
+        var order=new OrderClient.Order("ORD-551101",OrderClient.Status.已签收,now,now);
+        when(client.orders(any(),anyLong())).thenReturn(List.of(order));
+        assertTrue(service.answer(parse("我要退ORD-551101"),scope).text().contains("请核对"));
+        assertFalse(service.answer(parse("我要退ORD-991101"),scope).text().contains("请核对要办理"));
+    }
+
     @Test void disabledAndReadOnly(){
         assertNull(parse("一般多久发货？"));
         assertNull(parse("如何申请退款？"));

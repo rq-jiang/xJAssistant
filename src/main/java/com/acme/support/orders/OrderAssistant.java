@@ -25,8 +25,8 @@ public final class OrderAssistant {
     private final Map<Key,Previous> recent=Collections.synchronizedMap(new LinkedHashMap<>() {
         @Override protected boolean removeEldestEntry(Map.Entry<Key,Previous> eldest){return size()>1024;}
     });
-    public record Request(String number,boolean week,boolean shipping,boolean write,boolean clarify,String previous) {
-        public String label(){return PREFIX+(write?"操作请求":shipping?"查询物流":"查询订单");}
+    public record Request(String number,boolean week,boolean shipping,boolean write,boolean clarify,String previous,String aftercare) {
+        public String label(){return PREFIX+(aftercare!=null?aftercare+"咨询":write?"操作请求":shipping?"查询物流":"查询订单");}
     }
     public record Reply(String text,String id) {}
     @org.springframework.beans.factory.annotation.Autowired
@@ -45,6 +45,12 @@ public final class OrderAssistant {
         boolean policy=s.matches(".*(一般|政策|制度|规则|流程|通常|如何申请|怎么申请).*");
         if(s.matches(".*(如何申请|怎么申请|申请流程|退款政策|退货规则).*")&&!s.contains("帮我")) write=false;
         if(!policy && s.matches(".*(能退吗|能换吗|可以退吗|可以换吗|退货|换货|售后申请).*")) write=true;
+        String care=null;
+        if(!policy && !s.matches(".*(退款|退订|退票|退出|退回登录|不想[退换]|不要[退换]|不[退换]了|取消.*(售后|退货|换货)|换地址|换密码).*")
+                && s.matches(".*(申请售后|办理售后|售后申请|退货|换货|退换|退掉|退了|退一下|退这|退那|能退吗|可以退吗|能换吗|可以换吗|(想要?|要|帮我|申请|办理)[退换]|^[退换].+|把.+[退换]|(这件|这笔|这个).+[退换][。！!？?]?$).*")){
+            care=s.contains("换")&&!s.contains("退")?"换货":"退货";
+            write=true;
+        }
         boolean shipping=s.matches(".*(物流|快递|运单|包裹|到哪|轨迹|配送).*");
         boolean topic=shipping||s.matches(".*(订单|发货|签收|那笔|这笔|那单|这单|查单|收货).*");
         boolean explicit=s.contains("ORD-")||s.contains("尾号");
@@ -56,7 +62,7 @@ public final class OrderAssistant {
         if(!write && !personal && (!follow||policy) && !lookup) return null;
         boolean week=s.contains("上周");
         boolean clarify=policy || (number!=null&&number.length()==5) || (s.contains("ORD-")&&!s.matches(".*ORD-[0-9]{6,16}(?![A-Z0-9]).*")) || (explicit&&number==null) || (number!=null&&match.find());
-        return new Request(number,week,shipping,write,clarify,follow&&!week&&number==null?prior.id:null);
+        return new Request(number,week,shipping,write,clarify,follow&&!week&&number==null?prior.id:null,care);
     }
 
     public void remember(AccessScope scope,UUID session,String login,UUID reply,String id){
@@ -70,6 +76,21 @@ public final class OrderAssistant {
     }
     public Reply answer(Request r,AccessScope scope){
         long start=System.nanoTime(),deadline=start+3_000_000_000L;
+        if(r.aftercare!=null){
+            if(r.clarify) return reply("clarify","请提供一笔订单的尾号或商品名称。",null,start);
+            if(r.number!=null && r.number.length()>4){
+                if(!client.enabled()) return reply("disabled","无法核对完整单号，请提供订单尾号。",null,start);
+                try{
+                    var list=client.orders(scope,deadline);
+                    String suffix=r.number.substring(r.number.length()-4);
+                    if(list.stream().noneMatch(o->o.id().equals("ORD-"+r.number))
+                            ||list.stream().filter(o->o.suffix().equals(suffix)).count()!=1)
+                        return reply("hidden",HIDDEN,null,start);
+                }catch(Denied ex){return reply("hidden",HIDDEN,null,start);}
+                catch(Unavailable ex){return reply("unavailable","暂时无法核对订单，请稍后重试。",null,start);}
+            }
+            return reply("aftercare","请核对要办理"+r.aftercare+"的订单。选择订单后还需预览并确认，当前未提交申请。",null,start);
+        }
         if(r.write) return reply("read_only","当前仅支持只读查询，未执行任何变更。如有模拟售后入口，请在该页面核验并确认。",null,start);
         if(r.clarify) return reply("clarify","请一次查询一笔订单，并将制度问题分开提问。",null,start);
         if(!client.enabled()) return reply("disabled","订单查询尚未开通。",null,start);
