@@ -150,3 +150,7 @@ V10 结构如下。接口字段采用驼峰命名，不返回 tenant_id、原始
 ## v1.3 CR-02 学习验收调整
 
 2026-12-22 批准[典型抽查与核心回归](versions/v1.3/requirements.md#cr-02-学习项目验收调整2026-12-22-用户批准)，保留失败记录，取消全量必审。接口、V11 权限、默认 vector 和发布要求不变。
+
+## v1.4 本地生成路由
+
+问答和 SSE 契约不变。主端沿用 OLLAMA_BASE_URL 和 RAG_GENERATION_MODEL。RAG_GENERATION_TIMEOUT 默认 180s，RAG_PRIMARY_FIRST_TIMEOUT 默认 60s。备用仅允许 synthetic-evaluation 隔离环境，显式开启 RAG_FALLBACK_ENABLED 并指定 RAG_FALLBACK_URL 回环地址及 RAG_FALLBACK_MODEL。限合成数据。主服务失败按[白名单](versions/v1.4/requirements.md)切一次，按 trace 检查 MODEL_ATTEMPT。备用不缓存。撤销开关重启，回退前复核权限及主缓存。
