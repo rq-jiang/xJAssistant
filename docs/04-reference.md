@@ -168,3 +168,9 @@ V10 结构如下。接口字段采用驼峰命名，不返回 tenant_id、原始
 ## v2.1-CR-01 · AFT-01 聊天核对订单（2026-12-23 定稿）
 
 问答消息新增脱敏标签【模拟订单】退货咨询、换货咨询。卡片复用 GET /items，不新增提交权限。完整编号核对需要同时启用只读订单服务。
+
+## v2.2 模拟工单
+
+登录后使用 /api/sessions/{sessionId}/handoffs。GET 列表，POST /preview 只接收 category、shareRef、可选 aftercareId。POST /cancel 和 /confirm 仅接收 previewId、version，POST /status 只收 id。无权统一 404，冲突 409，待核实 202，依赖关闭 503。见[字段与状态](versions/v2.2/detailed-design.md)。
+
+回环服务 POST /tickets 与 GET /tickets/by-request/{requestId} 使用独立读写令牌及预绑定租户、客户别名。内部清理 DELETE /tickets/by-request/{requestId} 仅限已核实终态到期后，需写凭据且幂等，不对客户开放。

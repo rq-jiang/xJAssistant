@@ -223,3 +223,7 @@ GROUP BY r.tenant_id, r.revision;
 ## v2.1-CR-01 · AFT-01 聊天核对订单（2026-12-23 定稿）
 
 联动演示时同时配置 ORDER_DEMO_ENABLED、ORDER_DEMO_URL 与 ORDER_DEMO_TOKEN，绑定相同合成账号。旧页面刷新后重新发起咨询。回退时恢复原前端和问答分流，保留售后台账。
+
+## v2.2 模拟工单
+
+仅 synthetic-evaluation 和回环地址，配置 HOF_URL、HOF_READ_TOKEN，读写使用不同的随机 32 字节十六进制令牌。备份隔离库、应用 V13、全实例升级并确认健康后，再配置 HOF_WRITE_TOKEN、HOF_WRITE=true。与 ORDER_DEMO、AFT 共用同一批合成账号，核对别名和原申请引用。启动只查原号，未决超过 24 小时人工核对，双方确认终态满 7 天按小时清理。停写保留读凭据、保护行和清理凭据，核实全部活动单前不得让旧版恢复售后写入。

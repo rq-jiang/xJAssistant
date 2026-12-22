@@ -1,6 +1,6 @@
 # v2.2 人工接管与端到端验收矩阵
 
-**2026-12-23 评审稿，以下用例均未执行。** [需求](requirements.md) · [概要设计](design.md) · [详细设计](detailed-design.md)
+**2026-12-23 定稿，以下用例均未执行。** [需求](requirements.md) · [概要设计](design.md) · [详细设计](detailed-design.md)
 
 ## 计划环境和统计方式
 
