@@ -2,6 +2,58 @@
 
 2026-12-22 用户确认定稿 · [需求](requirements.md) · [详细设计](detailed-design.md)
 
+## 系统交互
+
+### 架构 · 主服务与隔离演练备用服务
+
+```mermaid
+flowchart LR
+ C[ChatService] --> R[RagAnswerProvider]
+ R --> K[(答案缓存)]
+ R --> M[OllamaChatModel]
+ M --> P[本地 Ollama]
+ M -.仅隔离演练显式启用.-> B[本机模拟备用]
+ M --> T[MODEL_ATTEMPT 记录]
+ M -->|调用线程转发| S[SSE 输出]
+```
+
+### 业务流程 · 每次生成优先主服务
+
+```mermaid
+flowchart TD
+ A{需要模型生成} -->|问候、缓存命中或缺证| X[直接返回]
+ A -->|是| B[启动主服务]
+ B -->|有效完成| C{未降级且缓存校验通过}
+ C -->|是| D[允许写主缓存]
+ C -->|否| E[只返回答案]
+ B -->|失败| F{符合首段切换条件}
+ F -->|否| G[结束并报告失败]
+ F -->|是| H[备用使用剩余时间]
+ H -->|有效完成| E
+ H -->|失败| G
+```
+
+### 时序 · 首段超时后的单次切换
+
+```mermaid
+sequenceDiagram
+ participant R as 调用线程
+ participant P as 主读取线程
+ participant B as 备用读取线程
+ participant U as SSE 客户端
+ R->>P: 启用备用时首段最多等 60 秒
+ alt 首个非空白片段到达
+ P-->>R: 从主队列取出片段
+ R->>R: 标记已输出，禁止切换
+ R-->>U: 转发内容
+ else 首段超时且仍可切换
+ R->>P: 中止读取并隔离旧队列
+ R->>B: 沿用授权上下文及剩余总时限
+ B-->>R: 从独立队列取出片段
+ R-->>U: 转发备用内容
+ end
+```
+
 ## 调用边界
 
 沿用 ChatController → ChatService → RagAnswerProvider。前两层继续负责请求取消、授权和唯一终态。检索、缓存查询、历史裁剪和证据编号只做一次。生成端将 OllamaChatModel 的单次 HTTP 交互与路由决策分开，主备使用同一份已授权消息，切换不重跑检索。返回结果携带来源供缓存决策，客户端和表结构不变。

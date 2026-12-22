@@ -4,6 +4,48 @@
 
 **2026-12-21 用户确认定稿。** 依据[需求](requirements.md)评审提交 `62414f7` 和范围决定 `e50cb9a`。参考 [v1.2 验收](../v1.2/verification.md)对应源码 `50665eb`、V11 及 [v1.1 人工验收](../v1.1/verification.md#acceptance) `851d265`。设计评审提交 `4c7eed3`，用户已确认方案与验收门槛。时间为估算。
 
+## 系统交互
+
+### 架构 · 授权边界内的检索与生成
+
+```mermaid
+flowchart LR
+ C[ChatService] --> H[HistoryAccess]
+ H --> Q[QueryPlanner]
+ Q --> K[KnowledgeRetriever]
+ K --> B[bge-m3 向量化]
+ K --> P[(PostgreSQL 与 pgvector)]
+ K --> E[EvidenceSelector]
+ E -->|入选证据| M[本地生成模型]
+ M --> S[消息与依赖保存]
+ S --> V[展示投影]
+```
+
+### 时序 · 候选模式缓存未命中且证据充分
+
+```mermaid
+sequenceDiagram
+ participant Q as 问答服务
+ participant K as 检索器
+ participant D as PostgreSQL
+ participant M as 本地模型
+ Q->>K: 查询计划与授权快照
+ K->>M: 查询向量化
+ M-->>K: 向量
+ rect rgb(235,245,255)
+ K->>D: 开启可重复读事务
+ K->>D: 已发布且授权的向量候选，最多 12
+ K->>D: 同一快照词法候选，最多 12
+ K->>D: 结束短事务
+ end
+ K->>K: 融合、重排与覆盖选择
+ K-->>Q: 预算内证据
+ Q->>M: 生成回答
+ M-->>Q: 正文与引用编号
+ Q->>D: 保存消息及完整依赖
+ Q->>Q: 按权限投影并按配置展示引用
+```
+
 ## 方案摘要
 
 在现有 PostgreSQL 与 pgvector 上补充编号及关键词召回，用本地规则重排，生成模型仍用现有 Ollama。先解决“找到正确制度，同时带入大量无关内容”的问题。不开新检索服务，不引入额外 GPT 推理调用。独立重排模型作为对照不足时的候选，启用前另评资源、数据边界和延迟。
@@ -17,6 +59,8 @@
 
 ## 调用与信任边界
 
+### 核心流程 · 检索候选模式与展示顺序
+
 ```mermaid
 flowchart TD
   U[Vue 问答] --> G[网关和 JWT]
@@ -29,11 +73,11 @@ flowchart TD
   A --> R[合并、重排、预算裁剪]
   R -->|证据不足| F
   R -->|证据充分| M[本地模型生成和计量]
-  M --> V[编号解析与来源核对]
-  C -->|有效命中| V
+  M --> P
+  C -->|有效命中| P
   F --> P[保存消息与完整依赖]
-  V --> P
-  P --> D[按权限返回详情或 SSE done]
+  P --> V[权限投影与可选引用过滤]
+  V --> D[按权限返回详情或 SSE done]
 ```
 
 沿用网关、登录令牌、数据库服务账号和本地模型配置，不接受客户端传入租户、候选名单、排序权重或授权版本。控制器在提交 SSE 任务前读取 AccessScope，同步与异步请求均显式传递；问候、取消、超时、失败记录和单一终态沿用 REL-01。资料入库、RabbitMQ 和发布事务保持原流程。
