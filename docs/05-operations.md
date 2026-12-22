@@ -215,3 +215,7 @@ GROUP BY r.tenant_id, r.revision;
 ## v2.0 隔离只读演示
 
 仅 synthetic-evaluation 模式，设置 ORDER_DEMO_ENABLED=true、ORDER_DEMO_URL 为 http://127.0.0.1 加临时端口、ORDER_DEMO_TOKEN 为随机服务凭据。只允许合成测试库。GET /orders 与 /orders/{id}/shipments 使用 Bearer 服务令牌及 X-Tenant、X-User，返回 owner 与 orders 或 orderId、packages。按[契约](versions/v2.0/detailed-design.md)核对归属。默认关闭，不配置生产地址。结束后撤销令牌、关闭模拟进程，演示历史不可交给旧版模型。
+
+## v2.1 隔离模拟售后
+
+默认关闭。仅 synthetic-evaluation 环境配置 AFT_URL=http://127.0.0.1:临时端口、AFT_READ_TOKEN，应用 V12 后先验证只读。确认夹具具备原子占用和原号查询后配置不同的 AFT_WRITE_TOKEN 及 AFT_WRITE=true，凭据用随机 32 字节十六进制值，不落库。仅绑定合成账号。启动核对未决项，页面可手动查原号。异常先关闭 AFT_WRITE 并重启所有实例，保留读凭据、台账和模拟服务记录，按脱敏追踪号人工核对，禁止重发或删除防重记录。

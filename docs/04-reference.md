@@ -158,3 +158,9 @@ V10 结构如下。接口字段采用驼峰命名，不返回 tenant_id、原始
 ## v2.0 隔离只读演示
 
 仅 synthetic-evaluation 模式，设置 ORDER_DEMO_ENABLED=true、ORDER_DEMO_URL 为 http://127.0.0.1 加临时端口、ORDER_DEMO_TOKEN 为随机服务凭据。只允许合成测试库。GET /orders 与 /orders/{id}/shipments 使用 Bearer 服务令牌及 X-Tenant、X-User，返回 owner 与 orders 或 orderId、packages。按[契约](versions/v2.0/detailed-design.md)核对归属。默认关闭，不配置生产地址。结束后撤销令牌、关闭模拟进程，演示历史不可交给旧版模型。
+
+## v2.1 隔离模拟售后
+
+登录后访问 /api/sessions/{sessionId}/aftercare。GET 返回本会话已提交记录和写开关，GET /items 返回本人商品行、类型、占用、可申请量、截止和原因。POST /preview 只收 line、kind（RETURN 或 EXCHANGE）、quantity 和 reason（SIZE 或 QUALITY）。POST /confirm、/cancel、/status 只收 id 与 version。状态核对允许同客户重新登录。页面只展示脱敏引用，SUBMITTING 按待核实展示，ACCEPTED 不代表审核通过。
+
+本机服务 GET /items、POST /applications、GET /applications/{requestId} 使用独立读写 Bearer 与 X-Owner（租户/用户）。写入含原请求号、行、类型、数量、原因、资格版本。响应回显主体和原内容，附业务状态、版本与申请引用。未知不重发。
