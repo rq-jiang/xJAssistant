@@ -1,0 +1,36 @@
+[INFO] Tests run: 71, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7543.254958
+✓ built in 544ms
+v2.1 regression (before final policy phrasing adjustment)
+eligibility, chat, identity, edit, cancel, expiration and revision PASS
+two replicas, replay and inventory race PASS
+drop, timeout, persistence fault, old receipts, restart and read-only PASS
+{ calls: 5, created: 4, lookups: 17 }
+v2.2 final
+{
+  run: 'hof0188cecb3396ed',
+  mode: 'fixed',
+  commit: 'c5e76fdeaa04fe2aee208315272ce0f3873dcdf9',
+  system: '25.4.0',
+  memory: 17179869184,
+  node: 'v24.14.0'
+}
+[ 'pgvector/pgvector:1.0.0-pg17-trixie', 'rabbitmq:4.1-management' ]
+T01 T03 T04 consent, expiry, login, access revision and ownership PASS
+T11 policy, revoked history, two owners, logistics, aftercare and handoff preview PASS
+T02 T05 T06 T08 two instances, single creation, independent outcomes and cross-session guard PASS
+T07 T09 timeout 3036ms, empty/wrong response, crash, persistence and read-only PASS
+T10 terminal retention, cleanup failure/recovery and unresolved protection PASS
+T05 isolated contract probes 2, conflicting body rejected, cancellation race winner cancel
+Port 5173 is in use, trying another one...
+Port 5174 is in use, trying another one...
+159.0.8154.113 Chrome consent, cancel, submit, takeover, reload and resolution PASS
+T12 T13 failure isolation, tenant guard and reconciliation PASS { applicationPosts: 5, contractProbes: 2, tickets: 4, aftercare: 1 }
