@@ -1,0 +1,23 @@
+(node:32896) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+  commit: '4373d25bc79c17d49be9442b37462667fc715fae',
+  node: 'v24.14.0'
+Chrome 159.0.8154.113
+U1 U2 long stream, copy allowed/denied PASS
+U3 masked logistics and unavailable service PASS
+U4 multiple orders and manual selection PASS
+U5 U7 U8 cancel, double click, lost receipt, original lookup PASS
+counts { confirm: 2, aftercare: 1, tickets: 1 }
+U6 local refresh and independent handoff PASS
+U7 U8 stream recovery, 403, 401 PASS; both viewports PASS
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7155.836167
+dist/index.html                   0.47 kB │ gzip:  0.31 kB
+dist/assets/index-BC8wvudg.css   27.36 kB │ gzip:  6.58 kB
+dist/assets/index-BlDfN8zp.js   128.93 kB │ gzip: 48.53 kB
+✓ built in 593ms
