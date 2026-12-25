@@ -1,6 +1,6 @@
 # xJAssistant 企业智能客服
 
-用户可以在同一会话中查阅有权限的企业资料、核对引用、查询模拟订单、申请退换货并跟踪人工工单。v2.2 已通过本地模拟学习验收，尚未发布。详见[交付说明与截图](docs/versions/v2.2/delivery.md)和[验收记录](docs/versions/v2.2/verification.md)。
+用户可以在同一会话中查阅有权限的企业资料、核对引用、查询模拟订单、申请退换货并跟踪人工工单。v2.3 已通过本地模拟学习验收，尚未发布。详见[交付说明与截图](docs/versions/v2.3/delivery.md)和[验收记录](docs/versions/v2.3/verification.md)。
 
 ## 本机体验完整流程
 
