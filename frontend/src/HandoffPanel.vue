@@ -26,7 +26,18 @@ async function run(fn){
   busy.value = true
   notice.value = ''
   try { await fn() }
-  catch(e){ notice.value = e.message || '状态暂时无法核实，请刷新工单列表。' }
+  catch(e){
+    if (e.status === 403) {
+      info.value = {records:[]}
+      applications.value = []
+      draft.value = null
+      foreign.value = null
+      emit('available',false)
+      notice.value = '当前无权查看或办理此工单。'
+    } else {
+      notice.value = [notice.value || e.message, '列表未刷新，请核对原工单，勿重复提交。'].filter(Boolean).join(' ')
+    }
+  }
   finally { busy.value = false }
 }
 async function refresh(){
@@ -66,6 +77,7 @@ function decide(op){
       notice.value=result.state==='CANCELLED'?'已取消预览，未提交工单。':labels[result.state]
       if (result.sessionId !== props.session) foreign.value=result.sessionId
     } catch(e) {
+      if (e.status === 403) throw e
       notice.value=op==='confirm'?'未能核实提交结果，请先刷新工单列表，勿重复提交。':e.message
     } finally { draft.value=null }
     await refresh()
@@ -83,9 +95,10 @@ defineExpose({open})
 
 <template>
   <button v-if="info.enabled" class="entry" @click="open()">人工工单</button>
-  <dialog ref="modal" aria-label="模拟人工客服" @cancel="(draft || busy) && $event.preventDefault()">
+  <dialog class="service-panel" ref="modal" aria-label="模拟人工客服" @cancel="(draft || busy) && $event.preventDefault()">
     <header><strong>模拟人工客服</strong><button v-if="!draft" :disabled="busy" @click="modal.close()">关闭</button></header>
     <p>仅本机模拟 · 无真人在线聊天</p>
+    <p v-if="busy" role="status">正在处理，请稍候…</p>
     <p v-if="notice" role="status">{{ notice }}</p>
     <fieldset :disabled="busy">
       <section v-if="draft">
@@ -124,14 +137,16 @@ defineExpose({open})
         </form>
         <p v-else>创建已关闭，仍可查看原工单。</p>
         <header><h3>本会话工单</h3><button @click="run(refresh)">刷新列表</button></header>
+        <small>刷新只重读工单记录，点击“查询工单进度”核实最新回执。</small>
         <p v-if="!info.records.length">暂无已提交的工单。</p>
         <article v-for="r in info.records" :key="r.id">
-          <b>{{ labels[r.state] }}</b>
-          <p>{{ r.summary }}<br>追踪号 {{ r.trace }} <span v-if="r.ticket"> · 工单号 {{ r.ticket }}</span></p>
+          <b class="record-state">{{ labels[r.state] || '状态暂不可用，请刷新列表' }}</b>
+          <p>{{ r.summary }}</p>
           <p v-if="r.aftercareId">原售后状态 · {{ original[source(r.aftercareId)?.state] || '请在售后页核实' }}<br>工单解决不表示审核通过或退款到账。</p>
           <p v-if="r.state==='UNKNOWN'">请勿重提。{{ r.manual ? '超过 24 小时，请凭追踪号联系演示维护人。' : '可按原请求查询。' }}</p>
+          <small><span v-if="r.trace">追踪号 {{ r.trace }}</span><span v-if="r.ticket"> · 工单号 {{ r.ticket }}</span></small>
           <small v-if="r.checkedAt">最近核实 {{ time(r.checkedAt) }}（北京时间）</small>
-          <button v-if="!['REJECTED','RESOLVED'].includes(r.state)" @click="lookup(r)">查询工单进度</button>
+          <button v-if="['ACCEPTED','TAKEN','UNKNOWN'].includes(r.state)" @click="lookup(r)">查询工单进度</button>
         </article>
       </template>
     </fieldset>

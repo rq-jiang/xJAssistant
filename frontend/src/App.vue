@@ -5,7 +5,9 @@ import { matchItems } from './aftercareMatch.js'
 import Aftercare from './Aftercare.vue'
 import Access from './Access.vue'
 import Diagnostics from './Diagnostics.vue'
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { canCopy } from './presentation.js'
+import { useReading } from './useReading.js'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 const props = defineProps({ initialNotice: { type: String, default: '' } })
 const emit = defineEmits(['logout'])
@@ -14,7 +16,8 @@ const handoff = ref(null)
 const canTransfer = ref(false)
 const transferFailure = ref(false)
 const choice = ref(null)
-async function suggestOrder(session, text) {
+let turn = 0
+async function suggestOrder(session, text, requestTurn) {
   const question = session.messages.at(-2)
   const reply = session.messages.at(-1)
   const intent = question?.content.match(/^【模拟订单】(退货|换货)咨询$/)
@@ -27,7 +30,7 @@ async function suggestOrder(session, text) {
     if (!info.enabled || !info.write) result.error = '当前账号暂不能办理售后，请联系人工客服。'
     else result.rows = matchItems(text, kind, await api(base+'/items'), true)
   } catch { result.error = '暂时无法查询售后商品，请稍后再试。' }
-  if (currentId.value === session.id) choice.value = result
+  if (turn === requestTurn && currentId.value === session.id) choice.value = result
 }
 const sessionLifetime = new AbortController()
 const sessions = ref([])
@@ -47,6 +50,12 @@ const busy = ref(false)
 const streamingResponse = ref(false)
 const error = ref(props.initialNotice)
 const messagesEl = ref(null)
+const { following, feedback, scrollAfterUpdate, latest, startReading, onScroll, copyAnswer } =
+  useReading(messagesEl, currentId, currentSession)
+watch(currentId, () => {
+  choice.value = null
+  canTransfer.value = false
+}, { flush: 'sync' })
 const canSend = computed(() => draft.value.trim().length > 0 && !busy.value)
 const knowledgeBases = ref([])
 const selectedKnowledgeBaseId = ref('')
@@ -117,7 +126,7 @@ async function api(path, options = {}) {
   if (expireSessionOnUnauthorized(path, response, requestToken)) throw new Error(error.value)
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
-    throw new Error(failureMessage(body, response.headers.get('X-Trace-Id')))
+    throw Object.assign(new Error(failureMessage(body, response.headers.get('X-Trace-Id'))), { status: response.status })
   }
   const result = response.status === 204 ? null : await response.json()
   sessionLifetime.signal.throwIfAborted()
@@ -136,7 +145,18 @@ function sessionUpdatedLabel(session) {
   return new Date(session.updatedAt).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' })
 }
 
+let navigation = 0
+function hideSession(id) {
+  sessions.value = sessions.value.filter(s => s.id !== id)
+  if (currentId.value === id) {
+    currentSession.value = null
+    currentId.value = null
+  }
+}
+
 async function createSession() {
+  if (busy.value) return
+  const attempt = ++navigation
   if (currentSession.value && !currentSession.value.messages?.length) {
     error.value = '当前已经在新会话中，无需重复开启。'
     historyOpen.value = false
@@ -144,23 +164,33 @@ async function createSession() {
   }
   try {
     const session = await api('/api/sessions', { method: 'POST', body: '{}' })
+    if (attempt !== navigation) return
     currentId.value = session.id
     updateSession(session)
     historyOpen.value = false
     error.value = ''
   } catch (e) {
-    error.value = e.message
+    if (attempt === navigation) error.value = e.message
   }
 }
 
 async function openSession(id) {
+  if (busy.value) return
+  const attempt = ++navigation
   try {
     const session = await api(`/api/sessions/${id}`)
+    if (attempt !== navigation) return
     error.value = ''
+    startReading()
+    choice.value = null
     currentId.value = session.id
     updateSession(session)
     historyOpen.value = false
-  } catch (e) { error.value = e.message }
+  } catch (e) {
+    if (attempt !== navigation) return
+    if (e.status === 403) hideSession(id)
+    error.value = e.message
+  }
 }
 
 async function authenticate() {
@@ -277,6 +307,9 @@ function stopStream() {
 async function sendMessage() {
   const content = draft.value.trim()
   if (!content || busy.value) return
+  navigation++
+  const requestTurn = ++turn
+  startReading()
   transferFailure.value = false
   choice.value = null
   const previousSession = currentSession.value
@@ -327,7 +360,7 @@ async function sendMessage() {
   }
   try {
     await nextTick()
-    messagesEl.value?.scrollTo({ top: messagesEl.value.scrollHeight, behavior: 'smooth' })
+    scrollAfterUpdate()
     if (!currentId.value) {
       const session = await api('/api/sessions', { method: 'POST', body: '{}' })
       currentId.value = session.id
@@ -350,7 +383,7 @@ async function sendMessage() {
     if (expireSessionOnUnauthorized(streamPath, response, requestToken)) throw new Error(error.value)
     if (!response.ok) {
       const body = await response.json().catch(() => ({}))
-      throw new Error(failureMessage(body, response.headers.get('X-Trace-Id')))
+      throw Object.assign(new Error(failureMessage(body, response.headers.get('X-Trace-Id'))), { status: response.status })
     }
     if (!response.body) throw new Error('浏览器不支持读取流式响应。')
 
@@ -377,7 +410,7 @@ async function sendMessage() {
         }
         const message = currentSession.value.messages.find(item => item.id === assistantMessage.id)
         if (message) message.content += payload.content || ''
-        messagesEl.value?.scrollTo({ top: messagesEl.value.scrollHeight })
+        scrollAfterUpdate()
       } else if (eventName === 'done') {
         finalSession = payload
       } else if (eventName === 'error') {
@@ -399,9 +432,10 @@ async function sendMessage() {
     if (buffer.trim()) handleFrame(buffer)
     if (!finalSession) throw new Error('流式响应意外中断，请稍后重试。')
     updateSession(finalSession)
-    await suggestOrder(finalSession, content)
+    scrollAfterUpdate()
+    await suggestOrder(finalSession, content, requestTurn)
     await nextTick()
-    messagesEl.value?.scrollTo({ top: messagesEl.value.scrollHeight, behavior: 'smooth' })
+    scrollAfterUpdate()
   } catch (e) {
     clearTimeout(deadline)
     activeStream = null
@@ -417,14 +451,17 @@ async function sendMessage() {
       currentId.value = null
       currentSession.value = null
       sessions.value = []
+    } else if (e.status === 403) {
+      hideSession(currentId.value)
     } else if (currentId.value) {
       try {
         const savedSession = await api(`/api/sessions/${currentId.value}`)
         updateSession(savedSession)
         const lastMessage = savedSession.messages.at(-1)
         if (lastMessage?.role !== 'user' || lastMessage.content !== content) draft.value ||= content
-      } catch {
-        if (token.value) {
+      } catch (recoveryError) {
+        if (recoveryError.status === 403) hideSession(currentId.value)
+        else if (token.value) {
           currentSession.value = {
             ...currentSession.value,
             messages: currentSession.value.messages.filter(message => message.id !== optimisticMessage.id && message.id !== assistantMessage.id),
@@ -442,6 +479,7 @@ async function sendMessage() {
   } finally {
     activeStream = null
     clearTimeout(deadline)
+    scrollAfterUpdate()
     busy.value = false
     streamingResponse.value = false
   }
@@ -535,13 +573,13 @@ onMounted(async () => {
       <div class="topbar-actions">
         <HandoffPanel v-if="currentId" :key="'hof-'+currentId" ref="handoff" :session="currentId" :api="api"
           @available="canTransfer=$event" @navigate="openSession" />
-        <Aftercare ref="aftercare" :can-transfer="canTransfer" @transfer="handoff?.open('AFTERCARE',$event)" v-if="currentId" :key="currentId" :session="currentId" :api="api" />
+        <Aftercare @denied="choice=null" ref="aftercare" :can-transfer="canTransfer" @transfer="handoff?.open('AFTERCARE',$event)" v-if="currentId" :key="currentId" :session="currentId" :api="api" />
         <span class="service-status"><i></i> 服务在线</span>
         <button class="new-conversation mobile-new-chat" type="button" :disabled="busy" @click="createSession"><span>＋</span> 新对话</button>
       </div>
     </header>
 
-    <section class="conversation" ref="messagesEl">
+    <section class="conversation" ref="messagesEl" @scroll.passive="onScroll">
       <div v-if="!currentSession?.messages?.length" class="empty-state">
         <div class="welcome-kicker"><span></span> 您的企业服务顾问</div>
         <h1>您好，今天<br />有什么可以帮您？</h1>
@@ -556,7 +594,11 @@ onMounted(async () => {
           :class="message.role"
         >
           <div v-if="message.role === 'assistant'" class="message-author">客服助手</div>
-          <div class="message-body">{{ message.content }}</div>
+          <div class="message-body" :class="{ 'order-text': message.role === 'assistant' && message.content?.startsWith('【模拟订单】') }">{{ message.content }}</div>
+          <div v-if="canCopy(message)" class="copy-action">
+            <button type="button" @click="copyAnswer(message.id)">复制正文</button>
+            <span role="status">{{ feedback?.id === message.id ? feedback.text : '' }}</span>
+          </div>
           <template v-if="message.id===currentSession.messages.at(-1)?.id && currentSession.suggestion">
             <button v-if="currentSession.suggestion==='PROGRESS'" class="transfer-link" @click="aftercare?.open()">查看原售后进度</button>
             <button v-else-if="canTransfer" class="transfer-link" @click="handoff?.open(currentSession.suggestion)">核对人工交接内容</button>
@@ -588,6 +630,10 @@ onMounted(async () => {
     </section>
 
     <footer class="composer-area">
+      <div v-if="busy || !following" class="reading-bar">
+        <span role="status">{{ busy ? (streamingResponse ? '正在生成' : '正在等待回答') : '' }}</span>
+        <button v-if="!following" type="button" @click="latest">回到最新 ↓</button>
+      </div>
       <button v-if="transferFailure && error && canTransfer" class="transfer-link" @click="handoff?.open('DEPENDENCY')">请人工核实服务异常</button>
       <div v-if="error" class="error-message" role="alert">{{ error }}</div>
       <form class="composer" @submit.prevent="sendMessage">

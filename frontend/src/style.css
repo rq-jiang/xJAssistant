@@ -223,3 +223,37 @@ button, textarea { font: inherit; }
   .disclaimer { margin-top: 5px; }
 }
 .transfer-link { margin-top:8px; padding:9px 14px; border:1px solid #bdd9cf; border-radius:10px; color:#126354; background:#f1faf5; cursor:pointer }
+
+/* Conversation actions and business feedback */
+.conversation { overflow-anchor: none; }
+.message-body { font-size: 14px; }
+.message-body.order-text {
+  padding: 12px 16px; border-left: 3px solid #438372;
+  background: #f1f7f4; border-radius: 0 12px 12px 0;
+}
+.copy-action, .reading-bar {
+  display: flex; align-items: center; gap: 10px; font-size: 12px; color: #46675c;
+}
+.copy-action { margin-top: 6px; }
+.reading-bar { justify-content: space-between; min-height: 36px; }
+.copy-action button, .reading-bar button {
+  background: white; color: #215c4c; border: 1px solid #ccded6;
+  border-radius: 8px; padding: 6px 10px; font-size: 12px; cursor: pointer;
+}
+.copy-action button:hover, .reading-bar button:hover { background: #eff7f3; }
+.service-panel { overflow-wrap: anywhere; }
+.service-panel select, .service-panel input { max-width: 100%; min-width: 0; }
+.service-panel article {
+  border: 1px solid #d8e6df; border-radius: 12px;
+  margin: 12px 0; padding: 14px; background: #f7fbf9;
+}
+.service-panel article small { display: block; color: #496559; margin-bottom: 6px; }
+.record-state { color: #175a4c; font-size: 15px; }
+.service-panel button.primary { background: #126354; color: white; }
+.service-panel button:disabled { cursor: wait; opacity: .55; }
+.service-panel [role=status], .service-panel [role=alert] {
+  border-left: 3px solid #ad7131; padding: 8px 12px; background: #fff7eb;
+}
+.chat-main button:focus-visible, .service-panel :focus-visible {
+  outline: 3px solid #388977; outline-offset: 2px;
+}

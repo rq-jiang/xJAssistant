@@ -1,7 +1,8 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { unavailable, recheck, beijing as time } from './presentation.js'
 const props = defineProps({ session: String, api: Function, canTransfer: Boolean })
-const emit = defineEmits(['transfer'])
+const emit = defineEmits(['transfer', 'denied'])
 const base = '/api/sessions/' + props.session + '/aftercare'
 const modal = ref(null), info = ref({}), items = ref([]), preview = ref(null)
 const selection = ref(''), quantity = ref(1), reason = ref(''), error = ref(''), busy = ref(false)
@@ -10,10 +11,12 @@ const types = { RETURN:'退货', EXCHANGE:'同款换货' }
 const reasons = { SIZE:'尺码不合适', QUALITY:'商品质量问题' }
 const states = { ACCEPTED:'已受理，等待审核', REJECTED:'申请被拒绝，未建单，请重新核验资格',
   UNKNOWN:'待核实，请勿重复提交。可凭追踪号联系人工客服核对。', APPROVED:'审核通过', DENIED:'审核拒绝' }
-const time = ms => new Date(ms).toLocaleString('zh-CN', { timeZone:'Asia/Shanghai', hour12:false })
 const post = (path,data) => props.api(base+'/'+path,{method:'POST',body:JSON.stringify(data)})
+let loadId = 0
 async function load(){
-  info.value = await props.api(base)
+  const current = ++loadId
+  const data = await props.api(base)
+  if (current === loadId) info.value = data
 }
 onMounted(() => load().catch(() => {}))
 async function run(fn){
@@ -21,12 +24,36 @@ async function run(fn){
   busy.value = true
   error.value = ''
   try { await fn() }
-  catch (e) { error.value = e.message?.includes('工单保护') ? e.message : '暂时无法核实，请刷新进度并检查资格、数量和已有申请。请勿重复提交。' }
+  catch (e) {
+    if (e.status === 403) {
+      info.value = {}
+      items.value = []
+      preview.value = null
+      selection.value = ''
+      emit('denied')
+      error.value = '当前无权查看或办理此项售后。'
+    } else {
+      error.value = e.message?.includes('工单保护') ? e.message : '暂时无法核实，列表可能未更新。请刷新列表核对原申请，勿重复提交。'
+    }
+  }
   finally { busy.value = false }
 }
 async function refresh(){
+  const previous = item.value
+  selection.value = ''
+  items.value = []
   await load()
-  if (info.value.write) items.value = await props.api(base+'/items')
+  if (!info.value.write || !info.value.enabled) {
+    emit('denied')
+    return
+  }
+  items.value = await props.api(base+'/items')
+  if (previous) selectFresh(previous)
+}
+function selectFresh(row) {
+  const index = recheck(items.value, row)
+  if (index < 0) error.value = '订单信息已变化，请重新选择。'
+  else selection.value = index
 }
 function open(row){
   if (busy.value) return
@@ -36,15 +63,15 @@ function open(row){
     reason.value = ''
     quantity.value = 1
     await refresh()
-    if (!row || !info.value.write) return
-    const index = items.value.findIndex(i => i.line === row.line && i.kind === row.kind &&
-      i.product === row.product && i.suffix === row.suffix)
-    if (index < 0) error.value = '订单信息已变化，请重新选择。'
-    else selection.value = index
+    if (row && info.value.enabled && info.value.write) selectFresh(row)
   })
 }
 defineExpose({ open })
 function prepare(){
+  if (!item.value || unavailable(item.value)) {
+    error.value = '商品资格已变化，请刷新列表重新核对。'
+    return
+  }
   const { line,kind } = item.value
   run(async () => {
     preview.value = await post('preview',{line,kind,quantity:quantity.value,reason:reason.value})
@@ -57,7 +84,8 @@ function act(op,d){
     catch (e) {
       if (op==='confirm') {
         preview.value = null
-        await load()
+        selection.value = ''
+        if (e.status !== 403) await load()
       }
       throw e
     }
@@ -70,9 +98,10 @@ function act(op,d){
 </script>
 <template>
   <button v-if="info.enabled" type="button" class="aft-open" @click="open()">模拟售后</button>
-  <dialog ref="modal" aria-label="模拟退换货" @cancel="preview && $event.preventDefault()">
+  <dialog class="service-panel" ref="modal" aria-label="模拟退换货" @cancel="(preview || busy) && $event.preventDefault()">
     <header><strong>模拟退换货</strong><button v-if="!preview" :disabled="busy" @click="modal.close()">关闭</button></header>
     <p>仅处理合成订单 · 时间为北京时间</p>
+    <p v-if="busy" role="status">正在处理，请稍候…</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <fieldset :disabled="busy">
       <section v-if="preview">
@@ -85,7 +114,7 @@ function act(op,d){
         <button class="primary" @click="act('confirm',preview)">确认提交申请</button>
       </section>
       <template v-else>
-        <form v-if="info.write" @submit.prevent="prepare">
+        <form v-if="info.enabled && info.write" @submit.prevent="prepare">
           <label>订单商品与类型
             <select v-model="selection" required>
               <option value="" disabled>请选择本人订单</option>
@@ -96,8 +125,8 @@ function act(op,d){
           </label>
           <template v-if="item">
             <p>已占用 {{ item.occupied }} 件 · 可申请 {{ item.available }} 件<br>资格截止 {{ time(item.deadline) }}</p>
-            <p v-if="item.deadline<=Date.now() || item.reason!=='OK' || !item.available">
-              {{ item.deadline<=Date.now() ? '已超过申请期限' : item.available ? '暂不符合条件' : '暂无可申请数量' }}，请核对已有申请或联系人工客服。
+            <p v-if="unavailable(item)">
+              {{ unavailable(item) }}，请核对已有申请或联系人工客服。
             </p>
             <template v-else>
               <label>数量<input v-model.number="quantity" type="number" min="1" :max="item.available" required></label>
@@ -108,12 +137,13 @@ function act(op,d){
             </template>
           </template>
         </form>
-        <h3>本会话申请</h3>
-        <button @click="run(refresh)">刷新列表</button>
+        <header><h3>本会话申请</h3><button @click="run(refresh)">刷新列表</button></header>
+        <small>刷新只重读申请记录，点击“查询进度”核实最新审核结果。</small>
+        <p v-if="info.records?.length === 0">本会话暂无已提交的申请。</p>
         <article v-for="d in info.records" :key="d.id">
-          <b>尾号 {{ d.suffix }} · {{ d.product }} · {{ types[d.kind] }} × {{ d.quantity }}</b>
-          <p>{{ states[d.state] }}</p>
-          <small>追踪号 {{ d.trace }} <span v-if="d.receipt"> · 申请号 {{ d.receipt }}</span></small>
+          <b class="record-state">{{ states[d.state] || '状态暂不可用，请刷新列表' }}</b>
+          <p>尾号 {{ d.suffix }} · {{ d.product }} · {{ types[d.kind] }} × {{ d.quantity }}</p>
+          <small><span v-if="d.trace">追踪号 {{ d.trace }}</span> <span v-if="d.receipt"> · 申请号 {{ d.receipt }}</span></small>
           <button v-if="['ACCEPTED','UNKNOWN'].includes(d.state)" @click="act('status',d)">查询进度</button>
           <button v-if="canTransfer && d.state==='UNKNOWN'" @click="modal.close(); emit('transfer',d.id)">请人工核实</button>
         </article>
