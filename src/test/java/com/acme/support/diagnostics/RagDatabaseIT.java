@@ -54,7 +54,8 @@ class RagDatabaseIT {
             lock.setAutoCommit(false);
             stmt.setObject(1,a);
             stmt.execute();
-            assertThrows(org.springframework.dao.CannotAcquireLockException.class,()->repo.append(a,row(103)));
+            var timeout=assertThrows(org.springframework.dao.DataAccessException.class,()->repo.append(a,row(103)));
+            assertEquals("55P03",assertInstanceOf(java.sql.SQLException.class,timeout.getMostSpecificCause()).getSQLState());
             lock.rollback();
             assertEquals(before,repo.recent(a));
         }
