@@ -1,0 +1,31 @@
+  commit: 'b89419eef74cb740c71f14d1147f66e954efa18b',
+  node: 'v24.14.0'
+T3 T4 duplicate fusion, exact, similar, clarify, no evidence PASS
+T1 T5 sync, SSE, non-RAG exclusion, missing/zero/invalid PASS
+T2 disconnect and truncated stream PASS
+T6 primary timeout, backup, late response PASS
+T7 T9 lock timeout PASS
+T7 T9 parallel 101+2, slots 100+2, child constraint rollback PASS
+T8 anonymous, user, forged filter, demotion, other tenants and sensitive markers PASS
+T9 injected write denial, no extra inference, recovery PASS
+20 uncached fixed samples, enabled=true median ms 34.0 finish to observed ms (includes polling) 17.5
+T10 Chrome 159.0.8154.113 snapshot totals, pagination, attempts, empty, 503/404/403, filters PASS
+T9 forced exit while writing, only committed rows retained PASS
+T7 T9 resume at 102 PASS
+T7 V13 to V14, API and same-volume DB restarts PASS
+20 uncached fixed samples, enabled=false median ms 37.3 finish to observed ms (includes polling) n/a
+T9 disabled storage unchanged PASS
+V13 binary reads sessions against V14 PASS
+  commit: '647fa068f993ba9b0657f590ab20c136b0287b52',
+T5 local Ollama done frame PASS 198 13
+T9 enqueue 20 max us=20
+[INFO] Tests run: 74, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8186.672291

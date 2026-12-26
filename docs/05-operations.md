@@ -227,3 +227,12 @@ GROUP BY r.tenant_id, r.revision;
 ## v2.2 模拟工单
 
 仅 synthetic-evaluation 和回环地址，配置 HOF_URL、HOF_READ_TOKEN，读写使用不同的随机 32 字节十六进制令牌。备份隔离库、应用 V13、全实例升级并确认健康后，再配置 HOF_WRITE_TOKEN、HOF_WRITE=true。与 ORDER_DEMO、AFT 共用同一批合成账号，核对别名和原申请引用。启动只查原号，未决超过 24 小时人工核对，双方确认终态满 7 天按小时清理。停写保留读凭据、保护行和清理凭据，核实全部活动单前不得让旧版恢复售后写入。
+
+<a id="obs-ops"></a>
+## v2.4 持久化问答观测
+
+1. 使用有持久卷的 PostgreSQL，备份 V13 并在副本验证恢复。先保持 `RAG_OBSERVATIONS_ENABLED=false` 启动新版 API，确认 Flyway V14 成功、旧问答及原告警可用。关闭采集仍执行迁移。不要在临时演示脚本退出并清卷后检查留存。
+2. API 进程设置 `DIAGNOSTICS_ENABLED=true`（默认）和 `RAG_OBSERVATIONS_ENABLED=true`（默认关闭），重启生效。常规本机环境可在仓库根目录运行 `RAG_OBSERVATIONS_ENABLED=true mvn spring-boot:run`。已有 Compose 部署在相同项目和卷配置下运行 `RAG_OBSERVATIONS_ENABLED=true docker compose up -d --build chat-api`。原管理员、网关、模型和前端启动步骤沿用前文。前端须使用含 v2.4 组件的构建。
+3. 在有权读取的已发布库提问。管理员打开“异常管理 → AI 问答”，手动刷新，展开记录。精确命中时无需向量化，备用调用单独计数。缺失用量不推算。列表最多 100 条，覆盖顺序按本租户的数据库写入序号，低流量时可能长期保留。查看[接口口径](04-reference.md#obs-api)。
+4. 无记录时核对应用实例、租户、开关和是否实际进入知识问答。检查受限的应用指标 `rag.observation.write`，按 reason 区分 committed、full、rollback、unknown、shutdown、capture_error。队列 256 条，单消费者，单事务锁等待 250 ms、语句 1 s。排队满或异常退出时可能丢记录，停机排空最长等 5 s。未确认提交的记录先在同库核实，禁止为补统计重发问题。不要把 Token 总数当作 GPT 账号余额。
+5. 发生异常时关闭采集并重启，确认查询不再开放、原问答正常、已提交行未删除。需要回退时保留数据库卷，先在副本验证旧 API 兼容性，再恢复旧静态包和服务。核对登录、历史、问答及原异常管理，勿对已有新业务数据的库执行整库覆盖。验收及已验证边界见[记录](versions/v2.4/verification.md)。

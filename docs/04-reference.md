@@ -174,3 +174,21 @@ V10 结构如下。接口字段采用驼峰命名，不返回 tenant_id、原始
 登录后使用 /api/sessions/{sessionId}/handoffs。GET 列表，POST /preview 只接收 category、shareRef、可选 aftercareId。POST /cancel 和 /confirm 仅接收 previewId、version，POST /status 只收 id。无权统一 404，冲突 409，待核实 202，依赖关闭 503。见[字段与状态](versions/v2.2/detailed-design.md)。
 
 回环服务 POST /tickets 与 GET /tickets/by-request/{requestId} 使用独立读写令牌及预绑定租户、客户别名。内部清理 DELETE /tickets/by-request/{requestId} 仅限已核实终态到期后，需写凭据且幂等，不对客户开放。
+
+<a id="obs-api"></a>
+## v2.4 观测快照与 V14
+
+管理员 GET `/api/admin/diagnostics/rag`，携带原登录令牌，不传请求体或参数。API 校验 ADMIN 及最新账户权限，只按 JWT 租户查询。200 返回 `Cache-Control: no-store`，无记录时 items 为空。400 参数非法，401 未登录，403 无权，404 功能关闭，503 暂不可读。不存在按任意记录编号跨租户取详情的入口。
+
+|字段|类型和口径|
+|---|---|
+|summary.requests、averageMs|最近保留的请求数、全样本平均 RAG 毫秒数，空集平均为 null|
+|summary.exactHits、similarHits、calls|两类缓存命中次数及实际生成尝试总数|
+|summary.input、output|各含 known 与 missing。已知 Token 以长整型求和，无任何有效值时为 null。缺失次数按模型尝试计，不计入未调用的请求|
+|items[]|按写入顺序倒排，最多 100 条。observationId 为独立 UUID，finishedAt 为完成时点，outcome、path、mode 表示结果、处理路径和配置的检索模式|
+|cacheError、lexicalTimeout、revisionChanged、rankTimeout|查缓存异常、关键词超时回退、资料版本变化、重排超时|
+|vectorN、lexicalN、fusedN、rankedN、sentN|向量、关键词、去重、重排后和送入模型的数量。两路有交集，不能直接相加。未执行为 null，已查无结果可为 0|
+|totalMs、cacheMs、embedMs、retrieveMs、selectMs、generateMs|RAG 总耗时与缓存查找、向量化、检索、筛选、生成耗时。单位毫秒，不含入队、聊天持久化和浏览器渲染|
+|attempts[]|0～2 条，各含 ordinal、role、outcome、elapsedMs、firstMs、inputTokens、outputTokens。首段等待已含在尝试耗时内，Token 缺失为 null，真实 0 保留|
+
+枚举和边界见[详细设计](versions/v2.4/detailed-design.md)。[V14](../src/main/resources/db/migration/V14__rag_observations.sql) 的 rag_obs_cursor 按 tenant_id 保存 last_seq。rag_observation 以租户和槽位为主键，rag_attempt 在此基础上增加调用序号。替换旧记录时级联删除旧尝试。上述表不保存用户、会话、问题、答案、片段或逐项评分，不回填历史。后台进程的计数与数据库记录保留期不同。
