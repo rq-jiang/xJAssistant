@@ -2,7 +2,7 @@
 
 ## 1. 设计依据与范围
 
-2026-12-26 · **评审稿**。依据[首版需求](requirements.md) `7e5d4e8`、[概要设计](design.md) `7985549`、[变更登记](../../progress.md)和 [v2.3 基线](../v2.3/verification.md)。负责人已选择 PostgreSQL，评审 D1～D4 后再实施。下述结构、接口及数值均为提案，算例非实测。
+2026-12-26 · **定稿**。依据[首版需求](requirements.md) `7e5d4e8`、[概要设计](design.md) `7985549`、[变更登记](../../progress.md)和 [v2.3 基线](../v2.3/verification.md)。负责人已选择 PostgreSQL，D1～D4 已批准。下述结构、接口及数值为实施依据，算例非实测。
 
 |需求|章节|落点及变化|验证|
 |---|---|---|---|
@@ -14,7 +14,7 @@
 
 ## 2. 输入、输出与约束
 
-**图 1　OBS-04 持久化关系（拟议）**
+**图 1　OBS-04 持久化关系（定稿设计）**
 
 ```mermaid
 erDiagram
@@ -57,7 +57,7 @@ erDiagram
 
 ### 3.1 采集与路径判定
 
-**图 2　OBS-01～03 缓存、检索和生成判定（拟议）**
+**图 2　OBS-01～03 缓存、检索和生成判定（定稿设计）**
 
 ```mermaid
 flowchart TD
@@ -96,7 +96,7 @@ flowchart TD
 
 ### 3.3 有界写入与并发
 
-**图 3　OBS-04 单条记录生命周期（拟议）**
+**图 3　OBS-04 单条记录生命周期（定稿设计）**
 
 ```mermaid
 stateDiagram-v2
@@ -138,7 +138,7 @@ GET `/api/admin/diagnostics/rag` 禁止请求体与业务筛选参数。校验�
 
 ## 4. 参数与选型
 
-|配置或约束|建议值与理由|影响和验证|
+|配置或约束|取值与理由|影响和验证|
 |---|---|---|
 |采集启用|默认关闭，需 diagnostics.enabled 同时开启|开关重启生效，T9 验证禁用后旧记录仍在|
 |每租户 100 条、每页 20 条|便于本机抽查，固定五页以内|改容量需迁移槽位，T7、T10|
@@ -155,7 +155,7 @@ GET `/api/admin/diagnostics/rag` 禁止请求体与业务筛选参数。校验�
 
 ## 6. 异常、安全与恢复
 
-**图 4　OBS-01～05 失败出口与恢复（拟议）**
+**图 4　OBS-01～05 失败出口与恢复（定稿设计）**
 
 ```mermaid
 flowchart TD
@@ -176,7 +176,7 @@ flowchart TD
 
 ## 7. 验证与验收
 
-定稿后拟运行 `mvn -o test`、`npm --prefix frontend test`、`npm --prefix frontend run build` 和拟新增的 `node verification/v2.4/observations.mjs`。后者需独立 Compose 项目、JDK 21、Node 24、Chrome。复用固定代理和 v1.4 切换夹具，真机只用本机 Ollama 及合成问题。
+定稿后拟运行 `mvn -o test`、`npm --prefix frontend test`、`npm --prefix frontend run build` 和新增的 `node verification/v2.4/observations.mjs`。后者需独立 Compose 项目、JDK 21、Node 24、Chrome。复用固定代理和 v1.4 切换夹具，真机只用本机 Ollama 及合成问题。
 
 按[需求 T1～T10](requirements.md#obs-01)逐条留证。T7 在隔离卷保存前后记录摘要，分别重启 API 与 PostgreSQL，再写第 102 条验证游标。T8 包含换租户参数、同槽位尝试泄露、旧令牌降权和敏感标记扫描。T9 用受控锁与强停区分已提交、回滚、排队丢失，按需求末节做开关对照。T10 在 Chrome 对照接口并展开主备详情。要求 10/10，任一子项未测不计通过。计划归档 verification.md、脱敏样本及截图，不保存原始提示词、令牌或含敏感内容的终帧。
 
@@ -186,4 +186,4 @@ flowchart TD
 
 ## 9. 版本演进与待决事项
 
-2026-12-26 负责人选择数据库替代纯内存，原因是跨重启查阅，尚未批准实施。需求示例中重排数量修正为与融合后相同，筛选后才减少。D1～D4 及工期见[评审决策](requirements.md)。未确认前不执行迁移、编码或部署。
+2026-12-26 负责人选择数据库替代纯内存，原因是跨重启查阅，D1～D4 已批准实施。需求示例中重排数量修正为与融合后相同，筛选后才减少。D1～D4 及工期见[评审决策](requirements.md)。

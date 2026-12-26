@@ -4,7 +4,7 @@
 
 ## 当前交接
 
-- **v2.4 OBS-01～05 待评审**　2026-12-26 负责人确认优先 AI 可观测性，要求数据库跨重启保留、先评审。[需求](versions/v2.4/requirements.md) 初稿 `7e5d4e8`，[概要设计](versions/v2.4/design.md) `7985549`，[详细设计](versions/v2.4/detailed-design.md)与示例校正 `394638d`。临时脚本 `node /tmp/xja-render.cjs docs/versions/v2.4/{design,detailed-design}.md` 在本机 Chrome 渲染 3+4 张图，链接和编号核对通过。D1～D4 待审，未编码、迁移或执行验收。
+- **v2.4 OBS-01～05 定稿**　2026-12-26 负责人确认优先 AI 可观测性，要求数据库跨重启保留、先评审。[需求](versions/v2.4/requirements.md) 初稿 `7e5d4e8`，[概要设计](versions/v2.4/design.md) `7985549`，[详细设计](versions/v2.4/detailed-design.md)与示例校正 `394638d`。临时脚本 `node /tmp/xja-render.cjs docs/versions/v2.4/{design,detailed-design}.md` 在本机 Chrome 渲染 3+4 张图，链接和编号核对通过。D1～D4 负责人已确认，开始开发。[交付说明](versions/v2.4/delivery.md)。
 
 - **v2.3 UX-01～04 本机模拟通过，未发布**　[需求](versions/v2.3/requirements.md) `80b9d6b`、[概要设计](versions/v2.3/design.md) `4028b17`、[详细设计](versions/v2.3/detailed-design.md) `5fd4251`。项目负责人确认 D1～D3，按精简版执行。[交付说明](versions/v2.3/delivery.md)。2026-12-25 本机 Chrome 执行 `node /tmp/xja-render.cjs docs/versions/v2.3/{design,detailed-design}.md`（临时脚本），3+4 张 Mermaid 图渲染成功，已核对链接及编号。定稿 `6f4d8a5`，实现与验证脚本 `4373d25`，[验收记录](versions/v2.3/verification.md) `9aef535`。前端 19/19、构建通过、Chrome 8/8。
 
@@ -14,7 +14,7 @@
 - **v1.1 状态**　2026-12-21 [本地整版验收通过](versions/v1.1/verification.md#acceptance)，未发布。定稿 `455e6f2`，REL-04 人工确认 71/71，两次重算一致。REL-03 金额误答保留，CR-02 延期。
 - **上一版**　2026-12-20 v1.0 [本地基线复验通过](versions/v1.0/retest.md)，尚未发布。18 项中 11 项实测通过，7 项结合故障或延迟注入通过。[复验摘录](versions/v1.0/retest-evidence.txt)与[首轮失败记录](versions/v1.0/verification.md)分开保存。
 - **后续观察**　小数点后换行可能影响金额理解，两个实例并发初始化同一管理员会触发唯一约束，窄屏管理页需经问答侧栏退出。见[复验报告末节](versions/v1.0/retest.md)。三项均未变更现有约定。
-- **下一项**　评审 v2.4 权限、容量、写入与启用方式。v2.0 [本地模拟学习验收通过](versions/v2.0/delivery.md)，未发布。v2.1 [本地模拟学习验收通过](versions/v2.1/delivery.md)，未发布。v2.2 [模拟学习验收通过](versions/v2.2/delivery.md)，未发布。v2.3 [模拟学习验收通过](versions/v2.3/delivery.md)，未发布。真实渠道授权、联调和最终验收待定。
+- **下一项**　执行 v2.4 采集、留存和 T1～T10 验收。v2.0 [本地模拟学习验收通过](versions/v2.0/delivery.md)，未发布。v2.1 [本地模拟学习验收通过](versions/v2.1/delivery.md)，未发布。v2.2 [模拟学习验收通过](versions/v2.2/delivery.md)，未发布。v2.3 [模拟学习验收通过](versions/v2.3/delivery.md)，未发布。真实渠道授权、联调和最终验收待定。
 
 - **REL-04 复核准备**　`7b5a26c`、`33cfdfb` 提供预判。正式采用用户[导出文件](versions/v1.1/review.json)，71 组对应 162 条唯一追踪记录。[质量报告](versions/v1.1/baseline.md)按原标准重算，未改原始样本。
 - **ACL-01～03 依赖准备**　`46f6e96` 隔离 PostgreSQL 17 按 V1～V10 SQL 建库，两租户合成记录写入通过。未运行 V11 或应用鉴权。开工条件按下方 CR-01 更新。
@@ -66,7 +66,7 @@ v1.2 [交付说明书](versions/v1.2/delivery.md) `8bff096`，含本版实际界
 | [v2.1](versions/v2.1/requirements.md) | 定稿 cc831a2 | [概要](versions/v2.1/design.md) · [详细设计](versions/v2.1/detailed-design.md) | [交付说明](versions/v2.1/delivery.md) · 模拟通过，未发布 |
 | [v2.2](versions/v2.2/requirements.md) | 定稿 52c4e05 | [概要及估算](versions/v2.2/design.md#estimate) · [详细设计](versions/v2.2/detailed-design.md) | [验收](versions/v2.2/verification.md) · [交付](versions/v2.2/delivery.md)，模拟通过，未发布 |
 | [v2.3](versions/v2.3/requirements.md) | 定稿 6f4d8a5 | [概要设计](versions/v2.3/design.md) · [详细设计](versions/v2.3/detailed-design.md) | 实现 4373d25 · [验收](versions/v2.3/verification.md) · [交付](versions/v2.3/delivery.md)，模拟通过，未发布 |
-| [v2.4](versions/v2.4/requirements.md) | 评审稿 394638d | [概要设计](versions/v2.4/design.md) · [详细设计](versions/v2.4/detailed-design.md) | 待评审，未开发 |
+| [v2.4](versions/v2.4/requirements.md) | 评审稿 394638d | [概要设计](versions/v2.4/design.md) · [详细设计](versions/v2.4/detailed-design.md) | 开发中 |
 
 ### v1.0 历史提交索引
 
