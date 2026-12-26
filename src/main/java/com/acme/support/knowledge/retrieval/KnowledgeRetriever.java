@@ -2,6 +2,8 @@ package com.acme.support.knowledge.retrieval;
 
 import com.acme.support.access.AccessScope;
 import com.acme.support.domain.AnswerCitation;
+import com.acme.support.diagnostics.RagObservation;
+import static com.acme.support.diagnostics.RagObservation.Stage.*;
 import com.acme.support.knowledge.ingestion.EmbeddingProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -50,6 +52,7 @@ public class KnowledgeRetriever {
         return retrieve(question, scope, embedQuery(question));
     }
 
+    public String mode() { return mode; }
     public boolean optimized() { return !mode.equals("vector"); }
 
     public float[] embedQuery(String question) {
@@ -133,16 +136,26 @@ public class KnowledgeRetriever {
     }
 
     public EvidenceSelector.Selection search(QueryPlanner.Plan plan,AccessScope scope,float[] vector) {
+        return search(plan,scope,vector,null);
+    }
+
+    public EvidenceSelector.Selection search(QueryPlanner.Plan plan, AccessScope scope, float[] vector, RagObservation obs) {
         Channels channels;
         boolean fallback=false;
-        try { channels=readChannels(plan,scope,vector,false); }
+        try { channels=RagObservation.measure(obs,RETRIEVE,()->readChannels(plan,scope,vector,false)); }
         catch (QueryTimeoutException ex) {
             if (Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException();
-            channels=readChannels(plan,scope,vector,true);
+            if (obs != null) obs.fallback();
+            channels=RagObservation.measure(obs,RETRIEVE,()->readChannels(plan,scope,vector,true));
             fallback=true;
         }
-        var result=EvidenceSelector.select(plan,channels.vector,channels.lexical,max,budget,mode.equals("ranked"),
-                System.nanoTime()+100_000_000L);
+        var hits=channels;
+        if (obs != null) obs.channels(hits.vector.size(),fallback ? null : hits.lexical.size(),hits.stale);
+        var result=RagObservation.measure(obs,SELECT,()->EvidenceSelector.select(plan,hits.vector,hits.lexical,max,budget,
+                mode.equals("ranked"),System.nanoTime()+100_000_000L));
+        if (obs != null) obs.selected(result.fused().size(),
+                mode.equals("ranked") && !result.selection().degraded() ? result.ranked().size() : null,
+                result.selection().degraded());
         metrics.breakdown(result.diagnostics());
         var selection=result.selection();
         boolean degraded=fallback || channels.stale || selection.degraded();

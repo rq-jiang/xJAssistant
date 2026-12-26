@@ -111,3 +111,10 @@ info:
   app:
     name: Enterprise Support Chat
     version: 0.1.0
+
+# Knowledge-answer telemetry is opt-in and shares the diagnostics authorization boundary.
+diagnostics:
+  enabled: ${DIAGNOSTICS_ENABLED:true}
+rag:
+  observations:
+    enabled: ${RAG_OBSERVATIONS_ENABLED:false}

@@ -3,6 +3,8 @@ package com.acme.support.knowledge.generation;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.acme.support.diagnostics.RagObservation;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -35,7 +37,14 @@ public class OllamaChatModel {
     public record Generation(String text,boolean primary) {}
     private record Endpoint(RestClient client,String model,String identity) {}
     private record Delta(String text) {}
-    private record Complete(String text) {}
+    private record Terminal(String text, RuntimeException failure, Integer input, Integer output) {}
+    private static final class Usage {
+        Integer input, output;
+    }
+    private static Integer count(JsonNode field) {
+        return field != null && field.isIntegralNumber() && field.canConvertToInt() && field.intValue() >= 0
+                ? field.intValue() : null;
+    }
     private final Endpoint primary,backup;
     private final long totalNanos,firstNanos;
     private final double temperature;
@@ -114,18 +123,23 @@ public class OllamaChatModel {
         String trace=MDC.get("traceId");
         return Thread.startVirtualThread(()->{
             if(trace!=null) MDC.put("traceId",trace);
+            Usage usage=new Usage();
             try {
-                String result=generate(endpoint,system,turns,token->emit(queue,new Delta(token)));
-                emit(queue,new Complete(result));
+                String result=generate(endpoint,system,turns,token->emit(queue,new Delta(token)),usage);
+                emit(queue,new Terminal(result,null,usage.input,usage.output));
             } catch(RuntimeException failure) {
                 // The consumer interrupts the producer on every terminal path.
-                try { queue.put(failure); }
+                try { queue.put(new Terminal(null,failure,usage.input,usage.output)); }
                 catch(InterruptedException ignored) { Thread.currentThread().interrupt(); }
             } finally { MDC.clear(); }
         });
     }
 
     public Generation stream(String system,List<ChatTurn> turns,Consumer<String> onToken) {
+        return stream(system,turns,onToken,null);
+    }
+
+    public Generation stream(String system,List<ChatTurn> turns,Consumer<String> onToken,RagObservation obs) {
         long start=System.nanoTime();
         var messages=List.copyOf(turns);
         Endpoint endpoint=primary;
@@ -136,6 +150,8 @@ public class OllamaChatModel {
                 throw new Failure.ModelFailure("GENERATION","回答生成",timeout());
             boolean main=endpoint==primary;
             boolean delivered=false;
+            Long firstMs=null;
+            Terminal terminal=null;
             long attempt=System.nanoTime();
             String outcome="cancelled";
             String trigger=reason;
@@ -148,14 +164,20 @@ public class OllamaChatModel {
                     Object event=left>0?events.poll(left,TimeUnit.NANOSECONDS):null;
                     if(Thread.currentThread().isInterrupted()) throw new CancellationException();
                     if(event==null || System.nanoTime()-start>=limit) event=timeout();
+                    if (event instanceof Terminal end) {
+                        terminal=end;
+                        if (end.failure()==null) {
+                            outcome="success";
+                            return new Generation(end.text(),main);
+                        }
+                        event=end.failure();
+                    }
                     if(event instanceof CancellationException cancelled) throw cancelled;
                     if(event instanceof Delta delta) {
                         if(!delivered && delta.text().isBlank()) continue;
+                        if (!delivered) firstMs=TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-attempt);
                         delivered=true;
                         onToken.accept(delta.text());
-                    } else if(event instanceof Complete done) {
-                        outcome="success";
-                        return new Generation(done.text(),main);
                     } else {
                         var failure=(RuntimeException)event;
                         String fault=recoverable(failure);
@@ -172,6 +194,9 @@ public class OllamaChatModel {
                 throw new CancellationException();
             } finally {
                 reader.interrupt();
+                if (obs != null) obs.attempt(new RagObservation.Attempt(main?1:2,main?"primary":"backup",outcome,
+                        TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-attempt),firstMs,
+                        terminal==null?null:terminal.input(),terminal==null?null:terminal.output()));
                 org.slf4j.LoggerFactory.getLogger(getClass()).info(
                     "MODEL_ATTEMPT trace={} role={} model={} config={} reason={} output={} outcome={} elapsedMs={}",
                     MDC.get("traceId"),main?"primary":"backup",endpoint.model(),fingerprint(endpoint.identity()+"|"+temperature+"|"+think+"|"+maxTokens),
@@ -185,7 +210,7 @@ public class OllamaChatModel {
         return new IllegalStateException(new HttpTimeoutException("generation deadline"));
     }
 
-    private String generate(Endpoint endpoint,String system,List<ChatTurn> turns,Consumer<String> onToken) {
+    private String generate(Endpoint endpoint,String system,List<ChatTurn> turns,Consumer<String> onToken,Usage usage) {
         List<OllamaMessage> messages=new java.util.ArrayList<>();
         messages.add(new OllamaMessage("system", system));
         turns.forEach(turn -> messages.add(new OllamaMessage(turn.role(), turn.content())));
@@ -209,7 +234,9 @@ public class OllamaChatModel {
                                 onToken.accept(token);
                             }
                             if (Boolean.TRUE.equals(chunk.done())) {
-                                metrics.generation(chunk.promptCount());
+                                usage.input=count(chunk.promptCount());
+                                usage.output=count(chunk.outputCount());
+                                metrics.generation(usage.input);
                                 if ("length".equals(chunk.doneReason())) throw new IllegalStateException("生成长度超限");
                                 return Boolean.TRUE;
                             }
@@ -245,7 +272,8 @@ public class OllamaChatModel {
     private record ChatRequest(String model, List<OllamaMessage> messages, boolean stream, boolean think,
                                @JsonProperty("keep_alive") String keepAlive, Options options) {}
     @JsonIgnoreProperties(ignoreUnknown=true)
-    private record OllamaStreamChunk(ResponseMessage message, Boolean done, @JsonProperty("done_reason") String doneReason, String error, @JsonProperty("prompt_eval_count") Integer promptCount) {}
+    private record OllamaStreamChunk(ResponseMessage message, Boolean done, @JsonProperty("done_reason") String doneReason, String error, @JsonProperty("prompt_eval_count") JsonNode promptCount,
+                                    @JsonProperty("eval_count") JsonNode outputCount) {}
     @JsonIgnoreProperties(ignoreUnknown=true)
     private record ResponseMessage(String role, String content) {}
 }

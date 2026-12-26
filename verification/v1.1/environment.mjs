@@ -34,6 +34,16 @@ function modelProxy(real) {
         method: req.method, headers: { 'content-type': 'application/json' }
       }, reply => {
         res.writeHead(reply.statusCode, reply.headers)
+        if (route==='/api/chat' && control.readUsage) {
+          let tail=''
+          reply.setEncoding('utf8')
+          reply.on('data',part=>{
+            const frames=(tail+part).split('\n')
+            tail=frames.pop()
+            for (const line of frames) if (line.trim()) control.readUsage(JSON.parse(line))
+          })
+          reply.on('end',()=>{ if(tail.trim()) control.readUsage(JSON.parse(tail)) })
+        }
         reply.on('error', () => res.destroy()).pipe(res)
       })
       upstream.on('error', () => res.destroy())
@@ -54,8 +64,13 @@ function modelProxy(real) {
         return res.end(JSON.stringify({ model, embeddings: input.map(text => control.vector?.(text) ?? [1, ...Array(1023).fill(0)]) }))
       }
       res.setHeader('Content-Type', 'application/x-ndjson')
-      const frame = (content, done) => JSON.stringify({ message: { role: 'assistant', content }, done }) + '\n'
+      const frame = (content, done) => JSON.stringify({ message: { role: 'assistant', content }, done, ...(done && control.usage) }) + '\n'
+      if (control.fault==='late') await delay(1800)
       res.write(frame(control.first ?? '需要发票', false))
+      if (control.fault === 'disconnect') {
+        while (!res.destroyed) { await delay(80); res.write(frame('等待',false)) }
+        return
+      }
       if (control.fault === 'truncate') return res.end()
       if (control.fault === 'pause') {
         // Keep the model stream open until the backend disconnects or teardown runs.
@@ -71,7 +86,7 @@ function modelProxy(real) {
 export async function isolated(mode, test, { cache = true, suite = "rel01", upgrade = false, seedV10, retrieval, fallbackPort, orderDemo, aftercare, handoff } = {}) {
   assert.ok(['fixed', 'real'].includes(mode))
   assert.ok(process.env.JAVA_HOME, '请设置 JAVA_HOME 指向 JDK 21')
-  assert.match(suite,/^(rel0[1-5]|acl0[1-3]|ret0[1-7]|mod01|ord01|aft01|hof01)$/)
+  assert.match(suite,/^(rel0[1-5]|acl0[1-3]|ret0[1-7]|mod01|ord01|aft01|hof01|obs01)$/)
   const run = suite + randomBytes(6).toString('hex')
   const password = randomBytes(16).toString('hex')
   const dir = mkdtempSync(resolve(tmpdir(), run))
@@ -165,11 +180,22 @@ export async function isolated(mode, test, { cache = true, suite = "rel01", upgr
       Object.assign(settings,{ORDER_DEMO_ENABLED:'true',ORDER_DEMO_URL:url(orderDemo.port),ORDER_DEMO_TOKEN:orderDemo.token})
     }
     if(fallbackPort) {
-      assert.ok(suite==='mod01' && mode==='fixed' && retrieval && Number.isInteger(fallbackPort))
+      assert.ok(['mod01','obs01'].includes(suite) && mode==='fixed' && retrieval && Number.isInteger(fallbackPort))
       Object.assign(settings,{RAG_FALLBACK_ENABLED:'true',RAG_FALLBACK_URL:url(fallbackPort),
         RAG_FALLBACK_MODEL:'local-backup',RAG_GENERATION_TIMEOUT:'4s',RAG_PRIMARY_FIRST_TIMEOUT:'1s'})
     }
     const gatewayJar='gateway/target/support-api-gateway-0.1.0.jar'
+    if (suite==='obs01') {
+      settings.RAG_OBSERVATIONS_ENABLED='true'
+      if (mode==='fixed') {
+        await start('schema13',jar,{...settings,SPRING_FLYWAY_TARGET:'13',RAG_OBSERVATIONS_ENABLED:'false'})
+        assert.equal(sql('select count(*) from flyway_schema_history where success'),'13')
+        await stop(children.at(-1))
+        compose('exec','-T','db','pg_dump','-U','verify','-Fc','-f','/tmp/v13.dump','verify')
+        compose('exec','-T','db','createdb','-U','verify','before_obs')
+        compose('exec','-T','db','pg_restore','-U','verify','--exit-on-error','-d','before_obs','/tmp/v13.dump')
+      }
+    }
     if (upgrade) {
       assert.equal(suite,'rel05')
       assert.ok(process.env.REL05_V9_JAR && jar && !seedV10)
@@ -193,7 +219,7 @@ export async function isolated(mode, test, { cache = true, suite = "rel01", upgr
       compose('exec','-T','db','pg_dump','-U','verify','-Fc','-f','/tmp/v10.dump','verify')
     }
     const app = await start('app',jar,settings)
-    assert.equal(sql('select count(*) from flyway_schema_history where success'), upgrade ? '10' : '13')
+    assert.equal(sql('select count(*) from flyway_schema_history where success'), upgrade ? '10' : '14')
     await until(() => readFileSync(resolve(dir,'app.log'),'utf8').includes('ingestion consumer started'))
     const gateway = await start('gateway','gateway/target/support-api-gateway-0.1.0.jar',{
       GATEWAY_PORT:'0', CHAT_API_URL:app
@@ -248,7 +274,28 @@ export async function isolated(mode, test, { cache = true, suite = "rel01", upgr
       const api=await start(name,jar,{...settings,AFT_WRITE:String(write),HOF_WRITE:String(!!handoff&&write),APP_ADMIN_USERNAME:'',APP_ADMIN_PASSWORD:''})
       return start(name+'-gateway',gatewayJar,{GATEWAY_PORT:'0',CHAT_API_URL:api})
     }
-    await test({ replica, restoreVector, restoreV10, gateway, password, sql, proxy, mode, shortGateway, broker, rabbit, dir, run,
+    async function restartObservations({database=false,enabled=true,previous=false,force=false}={}) {
+      assert.equal(suite,'obs01')
+      if (force) {
+        const child=children.at(-2)
+        const done=once(child,'exit')
+        child.kill('SIGKILL')
+        await done
+      }
+      await stop(children.at(-1))
+      await stop(children.at(-2))
+      if (database) {
+        compose('restart','db')
+        await until(()=>{try{return sql('select 1')==='1'}catch{return false}})
+        settings.DATABASE_URL='jdbc:postgresql://'+host+':'+port('db',5432)+'/verify'
+      }
+      const name='obs'+children.length
+      const archive=previous ? process.env.OBS_V13_JAR : jar
+      const server=await start(name,archive,{...settings,RAG_OBSERVATIONS_ENABLED:String(enabled),
+        APP_ADMIN_USERNAME:'',APP_ADMIN_PASSWORD:''})
+      return start(name+'-gateway',gatewayJar,{GATEWAY_PORT:'0',CHAT_API_URL:server})
+    }
+    await test({ restartObservations, replica, restoreVector, restoreV10, gateway, password, sql, proxy, mode, shortGateway, broker, rabbit, dir, run,
       rollback, databaseUrl:settings.DATABASE_URL })
   } finally {
     proxy.resume()

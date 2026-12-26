@@ -2,6 +2,10 @@ package com.acme.support.knowledge.generation;
 
 import com.acme.support.access.AccessScope;
 import com.acme.support.diagnostics.Diagnostics;
+import com.acme.support.diagnostics.RagObservation;
+import com.acme.support.diagnostics.RagObservationWriter;
+import static com.acme.support.diagnostics.RagObservation.Stage.*;
+import static com.acme.support.diagnostics.RagObservation.measure;
 import com.acme.support.application.AnswerProvider;
 import com.acme.support.domain.AnswerCitation;
 import com.acme.support.domain.ChatMessage;
@@ -24,6 +28,8 @@ import java.util.regex.Pattern;
 public class RagAnswerProvider implements AnswerProvider {
     @org.springframework.beans.factory.annotation.Autowired
     private Diagnostics diagnostics;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private RagObservationWriter writer;
     private static final String NO_EVIDENCE="知识库中暂时没有找到足够可靠的相关资料。请换个问法，或联系人工客服。";
     private static final String PROMPT_VERSION="rag-answer-v1.3-locations";
     private static final String CACHE_POLICY_VERSION = "numeric-bypass-v1";
@@ -56,10 +62,11 @@ public class RagAnswerProvider implements AnswerProvider {
         this.answerCache=answerCache;
     }
 
-    private <T> T cache(UUID tenantId,java.util.function.Supplier<T> operation, T fallback) {
+    private <T> T cache(UUID tenantId, RagObservation lookup,java.util.function.Supplier<T> operation, T fallback) {
         try {
             return operation.get();
         } catch (RuntimeException ex) {
+            if (lookup != null) lookup.cacheError();
             cacheErrors.increment();
             diagnostics.record(Diagnostics.Context.request(tenantId,null,null),
                     "CACHE","LOOKUP","WARN","CACHE_BYPASS",true);
@@ -74,8 +81,27 @@ public class RagAnswerProvider implements AnswerProvider {
 
     @Override
     public AnswerResult stream(String question, List<ChatMessage> conversation, AccessScope scope, Consumer<String> onToken) {
+        if (writer == null) return run(question,conversation,scope,onToken,null);
+        var obs = new RagObservation(retriever.mode());
+        String outcome = "failed";
+        try {
+            var result = run(question,conversation,scope,onToken,obs);
+            outcome = "success";
+            return result;
+        } catch (RuntimeException ex) {
+            if (Thread.currentThread().isInterrupted() || ex instanceof java.util.concurrent.CancellationException
+                    || ex instanceof java.io.UncheckedIOException) outcome = "cancelled";
+            throw ex;
+        } finally {
+            writer.submit(scope.tenantId(),obs,outcome);
+        }
+    }
+
+    private AnswerResult run(String question,List<ChatMessage> conversation,AccessScope scope,
+                             Consumer<String> onToken,RagObservation obs) {
         UUID tenantId=scope.tenantId();
         if (scope.libraries().isEmpty()) {
+            if (obs != null) obs.path("no_evidence");
             usage.input("no_evidence","","","","");
             onToken.accept(NO_EVIDENCE);
             return new AnswerResult(NO_EVIDENCE,List.of(),false,"EVIDENCE");
@@ -84,6 +110,7 @@ public class RagAnswerProvider implements AnswerProvider {
         var plan=retriever.optimized()?QueryPlanner.plan(question,history):
                 new QueryPlanner.Plan(question,java.util.Set.of(),!history.isEmpty(),null);
         if (plan.clarification()!=null) {
+            if (obs != null) obs.path("clarify");
             usage.input("clarify","","","","");
             onToken.accept(plan.clarification());
             return new AnswerResult(plan.clarification(),List.of(),!history.isEmpty());
@@ -95,8 +122,9 @@ public class RagAnswerProvider implements AnswerProvider {
                 ? chatModel.cacheFingerprint(CACHE_POLICY_VERSION + "|" + PROMPT_VERSION + SYSTEM_PROMPT + retriever.embeddingModelKey())
                 : null;
         if (revision>0) {
-            var exact=cache(tenantId,() -> answerCache.findExact(scope, question, fingerprint), java.util.Optional.<RagAnswerCache.CachedAnswer>empty());
+            var exact = measure(obs,CACHE,()->cache(tenantId,obs,() -> answerCache.findExact(scope, question, fingerprint), java.util.Optional.<RagAnswerCache.CachedAnswer>empty()));
             if (exact.isPresent()) {
+                if (obs != null) obs.path("exact_cache");
                 RagAnswerCache.CachedAnswer cached=exact.get();
                 usage.input("cache","","","","");
                 onToken.accept(cached.content());
@@ -104,10 +132,11 @@ public class RagAnswerProvider implements AnswerProvider {
             }
         }
 
-        float[] queryVector=retriever.embedQuery(plan.query());
+        float[] queryVector=measure(obs,EMBED,()->retriever.embedQuery(plan.query()));
         if (revision>0) {
-            var similar=cache(tenantId,() -> answerCache.findSimilar(scope, queryVector, fingerprint), java.util.Optional.<RagAnswerCache.CachedAnswer>empty());
+            var similar = measure(obs,CACHE,()->cache(tenantId,obs,() -> answerCache.findSimilar(scope, queryVector, fingerprint), java.util.Optional.<RagAnswerCache.CachedAnswer>empty()));
             if (similar.isPresent()) {
+                if (obs != null) obs.path("similar_cache");
                 RagAnswerCache.CachedAnswer cached=similar.get();
                 usage.input("cache","","","","");
                 onToken.accept(cached.content());
@@ -115,16 +144,25 @@ public class RagAnswerProvider implements AnswerProvider {
             }
         }
 
-        var selection=retriever.optimized()?retriever.search(plan,scope,queryVector):
-                new EvidenceSelector.Selection(retriever.retrieve(question,scope,queryVector),false,false);
+        EvidenceSelector.Selection selection;
+        if (retriever.optimized()) {
+            selection = obs == null ? retriever.search(plan,scope,queryVector) : retriever.search(plan,scope,queryVector,obs);
+        } else {
+            var hits = measure(obs,RETRIEVE,()->retriever.retrieve(question,scope,queryVector));
+            if (obs != null) obs.channels(hits.size(),null,false);
+            selection = new EvidenceSelector.Selection(hits,false,false);
+        }
+        if (obs != null) obs.sent(0);
         if (selection.insufficient()) {
             String prompt="现有资料不足以完整覆盖所有条件，请缩小范围或拆分问题。";
+            if (obs != null) obs.path("insufficient");
             usage.input("insufficient","","","","");
             onToken.accept(prompt);
             return new AnswerResult(prompt,List.of(),plan.followUp());
         }
         List<AnswerCitation> citations=selection.hits();
         if (citations.isEmpty()) {
+            if (obs != null) obs.path("no_evidence");
             usage.input("no_evidence","","","","");
             onToken.accept(NO_EVIDENCE);
             return new AnswerResult(NO_EVIDENCE,List.of(),false,"EVIDENCE");
@@ -149,9 +187,14 @@ public class RagAnswerProvider implements AnswerProvider {
         usage.input("generation",SYSTEM_PROMPT,turns.stream().map(OllamaChatModel.ChatTurn::content)
                 .collect(java.util.stream.Collectors.joining()),question,context);
         turns.add(new OllamaChatModel.ChatTurn("user", prompt));
-        var generation=chatModel.stream(SYSTEM_PROMPT, turns, onToken);
+        if (obs != null) {
+            obs.path("generation");
+            obs.sent(citations.size());
+        }
+        var generation = obs == null ? chatModel.stream(SYSTEM_PROMPT, turns, onToken) :
+                measure(obs,GENERATE,()->chatModel.stream(SYSTEM_PROMPT, turns, onToken,obs));
         String answer=generation.text();
-        if (generation.primary() && revision>0 && !selection.degraded()) cache(tenantId,() -> {
+        if (generation.primary() && revision>0 && !selection.degraded()) cache(tenantId,null,() -> {
             answerCache.store(scope, revision, question, queryVector, fingerprint, answer, citations);
             return true;
         }, false);
