@@ -1,6 +1,8 @@
 <script setup>
 import { onMounted, onUnmounted, reactive, ref } from 'vue'
 
+import RagObservations from './RagObservations.vue'
+const showRag = ref(false)
 const props = defineProps({ api: Function })
 defineEmits(['back','logout'])
 const fields = { from:'开始时间',to:'结束时间',userId:'用户 ID',code:'错误码',source:'来源',traceId:'追踪号',jobId:'任务 ID' }
@@ -95,6 +97,12 @@ onUnmounted(() => { generation++; selection++; alertGeneration++; clearInterval(
     <div class="topbar-actions"><button @click="$emit('back')">客服问答</button><button @click="$emit('logout')">退出登录</button></div>
   </header>
   <section class="diagnostics">
+    <nav aria-label="诊断视图">
+      <button :aria-pressed="!showRag" @click="showRag=false">服务异常</button>
+      <button :aria-pressed="showRag" @click="showRag=true">AI 问答</button>
+    </nav>
+    <RagObservations v-if="showRag" :api="api" />
+    <template v-else>
     <div class="heading"><h1>服务异常</h1><button @click="refreshAlerts(); search()">刷新</button></div>
     <article>
       <strong v-if="alertError" class="warning">{{ alertError }}</strong>
@@ -134,11 +142,14 @@ onUnmounted(() => { generation++; selection++; alertGeneration++; clearInterval(
         <button v-if="detail.parentJobId" @click="related(detail.parentJobId)">查看原任务</button>
       </article>
     </div>
+    </template>
   </section>
 </template>
 
 <style scoped>
 .diagnostics {width:min(1150px,100%);margin:auto;padding:24px;overflow:auto; font-size:14px}
+nav { display:flex; gap:6px; margin-bottom:16px }
+nav [aria-pressed=true] { color:white; background:var(--forest) }
 .heading {display:flex;align-items:center;justify-content:space-between}
 article,form,.row {background:white;border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:12px}
 form,.results,dl {display:grid;gap:12px;align-items:end}
