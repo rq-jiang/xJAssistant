@@ -296,7 +296,7 @@ export async function isolated(mode, test, { cache = true, suite = "rel01", upgr
       return start(name+'-gateway',gatewayJar,{GATEWAY_PORT:'0',CHAT_API_URL:server})
     }
     await test({ restartObservations, replica, restoreVector, restoreV10, gateway, password, sql, proxy, mode, shortGateway, broker, rabbit, dir, run,
-      rollback, databaseUrl:settings.DATABASE_URL })
+      rollback, get databaseUrl() { return settings.DATABASE_URL } })
   } finally {
     proxy.resume()
     for (const child of children.reverse()) await stop(child)
