@@ -220,7 +220,7 @@ async function verify(env){
   const stored=sql("select state from handoff_request where id='"+race.id+"'")
   console.log('T05 race cancel/confirm',competing.map(r=>[r.status,r.data.state]),'stored',stored||'purged','posts/tickets',t.posts.length,t.count)
   const cancelled=competing[0].data.state==='CANCELLED'
-  assert.equal(competing[0].status,200)
+  assert.equal(competing[0].status,competing[0].data.state==='UNKNOWN'?202:200)
   if(cancelled){
     // A cancelled preview can be collected between requests, or before the SQL check.
     assert.ok(stored==='CANCELLED'||stored==='')

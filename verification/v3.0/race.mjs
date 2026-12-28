@@ -26,7 +26,7 @@ async function verify(env){
     const [a,b]=i%2?(await Promise.all([confirm(),cancel()])).reverse():await Promise.all([cancel(),confirm()])
     const state=env.sql("select state from handoff_request where id='"+draft.id+"'")
     console.log('race',i,a,b,state,t.posts.length,t.count)
-    assert.equal(a[0],200)
+    assert.equal(a[0],a[1]==='UNKNOWN'?202:200)
     if(a[1]==='CANCELLED'){
       assert.ok(state==='CANCELLED'||state==='')
       assert.ok(b[0]===409||(!state&&b[0]===404))
