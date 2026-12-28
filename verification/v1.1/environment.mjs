@@ -83,7 +83,7 @@ function modelProxy(real) {
   return { server, calls, control, resume: gate.resolve }
 }
 
-export async function isolated(mode, test, { cache = true, suite = "rel01", upgrade = false, seedV10, retrieval, fallbackPort, orderDemo, aftercare, handoff } = {}) {
+export async function isolated(mode, test, { cache = true, suite = "rel01", upgrade = false, seedV10, retrieval, fallbackPort, orderDemo, aftercare, handoff, agentPort } = {}) {
   assert.ok(['fixed', 'real'].includes(mode))
   assert.ok(process.env.JAVA_HOME, '请设置 JAVA_HOME 指向 JDK 21')
   assert.match(suite,/^(rel0[1-5]|acl0[1-3]|ret0[1-7]|mod01|ord01|aft01|hof01|obs01)$/)
@@ -164,6 +164,10 @@ export async function isolated(mode, test, { cache = true, suite = "rel01", upgr
       assert.ok(['vector','hybrid','ranked'].includes(retrieval))
       Object.assign(settings,{SPRING_PROFILES_ACTIVE:'synthetic-evaluation',RAG_RETRIEVAL_MODE:retrieval,
         RAG_CITATION_FILTER_ENABLED:String(retrieval!=='vector')})
+    }
+    if(agentPort!==undefined){
+      assert.ok(suite==='hof01' && mode==='fixed' && orderDemo && aftercare && Number.isInteger(agentPort))
+      Object.assign(settings,{AGENT_ENABLED:'true',AGENT_OLLAMA_URL:url(agentPort)})
     }
     if(handoff){
       assert.ok(suite==='hof01' && mode==='fixed' && retrieval && Number.isInteger(handoff.port))

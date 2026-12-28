@@ -52,5 +52,5 @@ async function serve(env){
     await server.close()
   }
 }
-try{await isolated('fixed',serve,{...demo,suite:'hof01',retrieval:'ranked'})}
+try{await isolated('fixed',serve,{...demo,agentPort:process.argv.includes('--agent')?11434:undefined,suite:'hof01',retrieval:'ranked'})}
 finally{demo.close()}

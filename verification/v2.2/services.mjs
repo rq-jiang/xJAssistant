@@ -42,6 +42,8 @@ export async function services(){
     const owner=req.headers['x-tenant']+'/'+req.headers['x-user']
     const orders=accounts.get(owner)
     if(!orders||req.headers.authorization!=='Bearer '+orderDemo.token||req.method!=='GET')return fail()
+    if(orderDemo.fault==='timeout')return
+    if(orderDemo.fault==='owner')return send({owner:'wrong',orders})
     if(orderDemo.fault)return fail(503)
     if(req.url==='/orders')return send({owner,orders})
     const order=orders.find(o=>req.url==='/orders/'+o.id+'/shipments')
