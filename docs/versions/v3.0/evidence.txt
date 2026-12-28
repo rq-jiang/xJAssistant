@@ -1,0 +1,63 @@
+[INFO] Tests run: 81, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+ℹ tests 20
+ℹ pass 20
+ℹ fail 0
+✓ built in 544ms
+A2 source=ollama planned=[list_orders, return_eligibility, track_shipment] actual=[list_orders, return_eligibility, track_shipment] outcome=answered elapsedMs=3666
+A1 A3 A6 stream source=rules planned=[list_orders, return_eligibility, track_shipment] actual=[list_orders, return_eligibility, track_shipment] outcome=answered elapsedMs=7
+A4 A5 A7 status, ownership and fresh inventory PASS
+A8 legacy routes and zero writes PASS
+A9 planner 15118 source=rules planned=[list_orders, return_eligibility, track_shipment] actual=[list_orders, return_eligibility, track_shipment] outcome=answered elapsedMs=15025
+A9 business 3130 source=rules planned=[list_orders, return_eligibility, track_shipment] actual=[list_orders] outcome=unavailable elapsedMs=3004
+A9 recovery and log privacy PASS
+A10 initial failure
+AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  assert.ok(cancelled?competing[1].status===409:[200,202].includes(competing[1].status))
+race 0 [ 200, 'CANCELLED' ] [ 404, undefined ]  0 0
+race 11 [ 202, 'UNKNOWN' ] [ 200, 'ACCEPTED' ] ACCEPTED 1 1
+eligibility, chat, identity, edit, cancel, expiration and revision PASS
+two replicas, replay and inventory race PASS
+drop, timeout, persistence fault, old receipts, restart and read-only PASS
+{ calls: 5, created: 4, lookups: 17 }
+T01 T03 T04 consent, expiry, login, access revision and ownership PASS
+T11 policy, revoked history, two owners, logistics, aftercare and handoff preview PASS
+T02 T05 T06 T08 two instances, single creation, independent outcomes and cross-session guard PASS
+T07 T09 timeout 3031ms, empty/wrong response, crash, persistence and read-only PASS
+T10 terminal retention, cleanup failure/recovery and unresolved protection PASS
+T05 race cancel/confirm [ [ 200, 'CANCELLED' ], [ 409, undefined ] ] stored CANCELLED posts/tickets 6 3
+T12 T13 failure isolation, tenant guard and reconciliation PASS { applicationPosts: 4, contractProbes: 2, tickets: 3, aftercare: 1 }
+T3 T4 duplicate fusion, exact, similar, clarify, no evidence PASS
+T1 T5 sync, SSE, non-RAG exclusion, missing/zero/invalid PASS
+T2 disconnect and truncated stream PASS
+T6 primary timeout, backup, late response PASS
+T7 T9 lock timeout PASS
+T7 T9 parallel 101+2, slots 100+2, child constraint rollback PASS
+T8 anonymous, user, forged filter, demotion, other tenants and sensitive markers PASS
+T9 injected write denial, no extra inference, recovery PASS
+T9 forced exit while writing, only committed rows retained PASS
+T7 T9 resume at 102 PASS
+T7 V13 to V14, API and same-volume DB restarts PASS
+T9 disabled storage unchanged PASS
+race 0 [ 200, 'CANCELLED' ] [ 404, undefined ]  0 0
+purged preview replay 404 PASS
+race 1 [ 200, 'CANCELLED' ] [ 409, undefined ] CANCELLED 0 0
+race 2 [ 200, 'CANCELLED' ] [ 409, undefined ] CANCELLED 0 0
+race 3 [ 200, 'CANCELLED' ] [ 409, undefined ] CANCELLED 0 0
+race 4 [ 200, 'CANCELLED' ] [ 409, undefined ] CANCELLED 0 0
+race 5 [ 200, 'CANCELLED' ] [ 409, undefined ] CANCELLED 0 0
+race 6 [ 200, 'CANCELLED' ] [ 409, undefined ]  0 0
+race 7 [ 200, 'CANCELLED' ] [ 409, undefined ] CANCELLED 0 0
+race 8 [ 200, 'CANCELLED' ] [ 409, undefined ] CANCELLED 0 0
+race 9 [ 200, 'CANCELLED' ] [ 409, undefined ] CANCELLED 0 0
+race 10 [ 200, 'CANCELLED' ] [ 409, undefined ] CANCELLED 0 0
+race 11 [ 200, 'CANCELLED' ] [ 409, undefined ] CANCELLED 0 0
+race 12 [ 200, 'CANCELLED' ] [ 409, undefined ] CANCELLED 0 0
+race 13 [ 200, 'CANCELLED' ] [ 409, undefined ] CANCELLED 0 0
+race 14 [ 202, 'UNKNOWN' ] [ 200, 'ACCEPTED' ] ACCEPTED 1 1
+race 15 [ 200, 'CANCELLED' ] [ 409, undefined ] CANCELLED 1 1
+race 16 [ 200, 'CANCELLED' ] [ 409, undefined ]  1 1
+race 17 [ 200, 'CANCELLED' ] [ 409, undefined ] CANCELLED 1 1
+race 18 [ 200, 'CANCELLED' ] [ 409, undefined ]  1 1
+race 19 [ 200, 'CANCELLED' ] [ 409, undefined ] CANCELLED 1 1
+20 races PASS confirmed 1 cancelled 19

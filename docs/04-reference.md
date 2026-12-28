@@ -192,3 +192,10 @@ V10 结构如下。接口字段采用驼峰命名，不返回 tenant_id、原始
 |attempts[]|0～2 条，各含 ordinal、role、outcome、elapsedMs、firstMs、inputTokens、outputTokens。首段等待已含在尝试耗时内，Token 缺失为 null，真实 0 保留|
 
 枚举和边界见[详细设计](versions/v2.4/detailed-design.md)。[V14](../src/main/resources/db/migration/V14__rag_observations.sql) 的 rag_obs_cursor 按 tenant_id 保存 last_seq。rag_observation 以租户和槽位为主键，rag_attempt 在此基础上增加调用序号。替换旧记录时级联删除旧尝试。上述表不保存用户、会话、问题、答案、片段或逐项评分，不回填历史。后台进程的计数与数据库记录保留期不同。
+
+<a id="agent"></a>
+## v3.0 复合查询
+
+沿用登录后的 `POST /api/sessions/{id}/messages` 和同路径 `/stream`，请求示例 `{"content":"查询尾号1110的物流，还能退吗？"}`。不增加客户端参数、表或工具接口。会话权限沿用原规则。流式分支完成核验后一次输出模板，业务依赖失败时可返回原有 DEPENDENCY 建议。历史问题只保留“【模拟订单】订单与退货资格查询”，回复保留脱敏结果。补充尾号必须来自最近一次本人同登录、同会话追问的候选项，限 15 分钟内，重启清空。业务记录不参与知识问答上下文和 OBS 计数。
+
+本机 `POST /api/chat` 仅传固定问题类别，接受完整终帧的空参数函数序列。list_orders 读取本人订单，return_eligibility 读取本人 RETURN 行，track_shipment 按已核对订单查包裹。模型看不到调用结果。详见[工具约束](versions/v3.0/detailed-design.md#plan)。

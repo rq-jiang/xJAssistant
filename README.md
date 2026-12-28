@@ -1,6 +1,6 @@
 # xJAssistant 企业智能客服
 
-用户可以在同一会话中查阅有权限的企业资料、核对引用、查询模拟订单、申请退换货并跟踪人工工单。v2.4 已通过本地模拟学习验收，尚未发布。详见[交付说明与截图](docs/versions/v2.4/delivery.md)和[验收记录](docs/versions/v2.4/verification.md)。
+用户可以在同一会话中查阅有权限的企业资料、核对引用、查询模拟订单、申请退换货并跟踪人工工单。v3.0 支持一次查询物流和退货资格，已通过本地学习验收，尚未发布。详见[交付说明与截图](docs/versions/v3.0/delivery.md)和[验收记录](docs/versions/v3.0/verification.md)。
 
 管理员可在“异常管理 → AI 问答”核对最近 100 条知识问答的检索、阶段耗时和 Token 用量。默认关闭，需按[持久化观测运行手册](docs/05-operations.md#obs-ops)单独启用。下方临时演示会清理测试卷。
 
@@ -16,6 +16,8 @@ mvn -q -f gateway/pom.xml package
 mvn -q package
 node verification/v2.2/demo.mjs
 ```
+
+体验 v3.0 复合查询时，将最后一行换成 `node verification/v2.2/demo.mjs --agent`。本机 Ollama 的 qwen3.5:4b 负责工具规划，知识问答仍为固定回答。可问“查一下双肩包到哪了，如果签收了还能退吗？”，再把双肩包换成衬衫，按提示回复一个尾号。规划失败会改用规则，详见[核验方法](docs/05-operations.md#agent-ops)。
 
 打开终端打印的网址（默认从 5174 开始），使用 `demoalice` 和本轮随机密码登录。普通注册账号没有这笔模拟订单。按顺序在同一会话操作。
 
