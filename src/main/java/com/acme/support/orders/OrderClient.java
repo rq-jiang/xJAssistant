@@ -26,7 +26,7 @@ public final class OrderClient {
     private final boolean enabled;
     private final String address,key;
     private final ObjectMapper mapper;
-    private final HttpClient client=HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER)
+    private final HttpClient client=HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).followRedirects(HttpClient.Redirect.NEVER)
             .connectTimeout(Duration.ofSeconds(3)).build();
 
     public OrderClient(@Value("${order.demo.enabled:false}") boolean enabled,

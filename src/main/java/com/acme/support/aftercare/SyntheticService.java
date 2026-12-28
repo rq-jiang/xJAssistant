@@ -42,11 +42,16 @@ final class SyntheticService {
     boolean writable(){return !write.isEmpty();}
 
     List<Item> items(String owner) {
-        Catalog c=call(owner,"/items",null,Catalog.class);
-        if(!owner.equals(c.owner())||c.items()==null) throw new IllegalStateException();
+        return items(owner,System.nanoTime()+TimeUnit.SECONDS.toNanos(3));
+    }
+
+    List<Item> items(String owner,long end) {
+        Catalog c=call(owner,"/items",null,Catalog.class,end);
+        if(c==null||!owner.equals(c.owner())||c.items()==null) throw new IllegalStateException();
         Set<String> keys=new HashSet<>();
         for(Item i:c.items()){
-            if(i.line()==null||!keys.add(i.line()+i.kind())||!TYPES.contains(i.kind())
+            if(i==null||i.kind()==null||i.suffix()==null||i.product()==null||i.reason()==null
+                    ||i.line()==null||!keys.add(i.line()+i.kind())||!TYPES.contains(i.kind())
                     ||!i.suffix().matches("[0-9]{4}")||!i.product().matches("[一-龥]{1,16}")
                     ||i.available()<0||i.occupied()<0||i.revision()<1||i.deadline()<1
                     ||!Set.of("OK","EXPIRED","OCCUPIED","INELIGIBLE").contains(i.reason()))
@@ -57,7 +62,7 @@ final class SyntheticService {
 
     Result result(String owner,Claim claim,boolean create) {
         if(create&&!writable()) throw new IllegalStateException();
-        Result r=call(owner,create?"/applications":"/applications/"+claim.requestId(),create?claim:null,Result.class);
+        Result r=call(owner,create?"/applications":"/applications/"+claim.requestId(),create?claim:null,Result.class,System.nanoTime()+TimeUnit.SECONDS.toNanos(3));
         if(!owner.equals(r.owner())||!claim.equals(r.claim())||r.serial()<1
                 ||!Set.of("ACCEPTED","REJECTED","APPROVED","DENIED").contains(r.state())
                 ||("REJECTED".equals(r.state())?r.receipt()!=null:!r.receipt().matches("A-[0-9]{8}")))
@@ -65,16 +70,17 @@ final class SyntheticService {
         return r;
     }
 
-    private <T> T call(String owner,String path,Claim body,Class<T> type) {
-        if(!active()) throw new IllegalStateException();
+    private <T> T call(String owner,String path,Claim body,Class<T> type,long end) {
+        long left=end-System.nanoTime();
+        if(!active()||left<=0||Thread.currentThread().isInterrupted()) throw new IllegalStateException();
         try {
-            var b=HttpRequest.newBuilder(URI.create(url+path)).timeout(Duration.ofSeconds(3))
+            var b=HttpRequest.newBuilder(URI.create(url+path)).timeout(Duration.ofNanos(left))
                     .header("Authorization","Bearer "+(body==null?read:write)).header("X-Owner",owner);
             if(body!=null) b.header("Content-Type","application/json")
                     .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(body)));
             var task=http.sendAsync(b.build(),HttpResponse.BodyHandlers.ofByteArray());
             HttpResponse<byte[]> res;
-            try {res=task.get(3,TimeUnit.SECONDS);}
+            try {res=task.get(end-System.nanoTime(),TimeUnit.NANOSECONDS);}
             finally {task.cancel(true);}
             if(res.statusCode()!=200||res.body().length>65536) throw new IllegalStateException();
             return json.readValue(res.body(),type);

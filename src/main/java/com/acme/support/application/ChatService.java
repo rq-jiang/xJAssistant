@@ -2,6 +2,7 @@ package com.acme.support.application;
 
 import com.acme.support.access.*;
 import com.acme.support.orders.OrderAssistant;
+import com.acme.support.orders.CustomerAgent;
 import com.acme.support.diagnostics.Diagnostics;
 import com.acme.support.domain.ChatMessage;
 import com.acme.support.domain.ChatSession;
@@ -40,6 +41,8 @@ public class ChatService {
     private final io.micrometer.core.instrument.MeterRegistry metrics;
     private final AccessService access;
     private final HistoryAccess history;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private CustomerAgent agent;
     private final OrderAssistant orders;
     public ChatService(OrderAssistant orders,AccessService access, HistoryAccess history, ChatSessionStore store, AnswerProvider answerProvider, io.micrometer.core.instrument.MeterRegistry metrics) {
         this.orders=orders;
@@ -74,8 +77,9 @@ public class ChatService {
         UUID messageId=UUID.randomUUID();
         long started=System.nanoTime();
         String intent=handoffEnabled?handoffIntent(text):null;
-        var request=intent!=null?null:orders.classify(text,projection.context(),scope,id,login);
-        String visible=intent!=null?"【模拟工单】"+(intent.equals("PROGRESS")?"查售后进度":"请求人工"):request==null?text:request.label();
+        var task=intent==null&&agent!=null?agent.classify(text,projection.context(),scope,id,login):null;
+        var request=intent!=null||task!=null?null:orders.classify(text,projection.context(),scope,id,login);
+        String visible=intent!=null?"【模拟工单】"+(intent.equals("PROGRESS")?"查售后进度":"请求人工"):task!=null?"【模拟订单】订单与退货资格查询":request==null?text:request.label();
         var question=new ChatMessage(messageId, ChatMessage.Role.USER, visible, now);
         session.add(question);
         if (session.messages().size()==1) session.title(visible.length()>80 ? visible.substring(0,80)+"…" : visible);
@@ -83,10 +87,15 @@ public class ChatService {
         try {
             AnswerProvider.AnswerResult answer;
             OrderAssistant.Reply business=null;
+            CustomerAgent.Result combined=null;
             if(intent!=null){
                 String prompt=intent.equals("PROGRESS")?"请查询原售后申请的进度，无需再次提交。":"请核对将移交的内容，只有您同意后才会提交模拟工单。";
                 onToken.accept(prompt);
                 answer=new AnswerProvider.AnswerResult("【模拟工单】"+prompt,List.of(),false,intent);
+            }else if(task!=null){
+                combined=agent.execute(task,scope);
+                onToken.accept(combined.text());
+                answer=new AnswerProvider.AnswerResult(combined.text(),List.of(),false,combined.suggestion());
             }else if(request!=null) {
                 business=orders.answer(request,scope);
                 onToken.accept(business.text());
@@ -102,6 +111,7 @@ public class ChatService {
             }
             var reply=new ChatMessage(UUID.randomUUID(),ChatMessage.Role.ASSISTANT,answer.content(),Instant.now(),answer.citations());
             ChatSession saved=history.saveAnswer(session,reply,answer.usesHistory()?projection.dependencies():Set.of(),scope);
+            if(combined!=null) agent.remember(scope,id,login,reply.id(),combined);
             if(business!=null) orders.remember(scope,id,login,reply.id(),business.id());
             metrics.timer("chat.answer","result","SUCCESS").record(System.nanoTime()-started,java.util.concurrent.TimeUnit.NANOSECONDS);
             var result=history.project(saved,scope).view();
