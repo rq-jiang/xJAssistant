@@ -217,8 +217,19 @@ async function verify(env){
   const concurrent=route(alt,'handoffs')
   const race=await call(concurrent+'/preview',{category:'GENERAL',shareRef:false})
   const competing=await Promise.all([req(concurrent+'/cancel',ref(race)),req(concurrent+'/confirm',ref(race),replica)])
+  const stored=sql("select state from handoff_request where id='"+race.id+"'")
+  console.log('T05 race cancel/confirm',competing.map(r=>[r.status,r.data.state]),'stored',stored||'purged','posts/tickets',t.posts.length,t.count)
   const cancelled=competing[0].data.state==='CANCELLED'
-  assert.ok(cancelled?competing[1].status===409:[200,202].includes(competing[1].status))
+  assert.equal(competing[0].status,200)
+  if(cancelled){
+    // A cancelled preview can be collected between requests, or before the SQL check.
+    assert.ok(stored==='CANCELLED'||stored==='')
+    assert.ok(competing[1].status===409||(!stored&&competing[1].status===404))
+  }else{
+    assert.ok(['UNKNOWN','ACCEPTED'].includes(competing[0].data.state))
+    assert.equal(competing[1].status,200)
+    assert.equal(stored,'ACCEPTED')
+  }
   count(cancelled?6:7,cancelled?3:4)
   console.log('T05 isolated contract probes 2, conflicting body rejected, cancellation race winner',cancelled?'cancel':'confirm')
   if(process.argv.includes('--capture')){
