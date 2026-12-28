@@ -4,6 +4,8 @@
 
 ## 当前交接
 
+- **v3.0 AGT-01～07**　2026-12-28 负责人批准 D1～D4。[需求](versions/v3.0/requirements.md) 0702ecc、[概要](versions/v3.0/design.md) a7b6626、[详细设计](versions/v3.0/detailed-design.md) 0594e16。Chrome 执行临时脚本 `node /tmp/xja-render.cjs docs/versions/v3.0/{design,detailed-design}.md` 渲染 3+3 图成功。[交付说明](versions/v3.0/delivery.md)已建立。
+
 - **v2.4 OBS-01～05 本地学习验收通过，未发布**　2026-12-26 负责人确认优先 AI 可观测性，要求数据库跨重启保留、先评审。[需求](versions/v2.4/requirements.md) 初稿 `7e5d4e8`，[概要设计](versions/v2.4/design.md) `7985549`，[详细设计](versions/v2.4/detailed-design.md)与示例校正 `394638d`。临时脚本 `node /tmp/xja-render.cjs docs/versions/v2.4/{design,detailed-design}.md` 在本机 Chrome 渲染 3+4 张图，链接和编号核对通过。定稿 e594c2e，后端 fe12df3，前端 6f4af98，配置与测试 647fa06、b89419e。[验收](versions/v2.4/verification.md) e53db58，后端 74/74、前端运行器 20/20、T1～T10 通过，真机终帧抽查 1 次。[交付说明](versions/v2.4/delivery.md)。
 
 - **v2.3 UX-01～04 本机模拟通过，未发布**　[需求](versions/v2.3/requirements.md) `80b9d6b`、[概要设计](versions/v2.3/design.md) `4028b17`、[详细设计](versions/v2.3/detailed-design.md) `5fd4251`。项目负责人确认 D1～D3，按精简版执行。[交付说明](versions/v2.3/delivery.md)。2026-12-25 本机 Chrome 执行 `node /tmp/xja-render.cjs docs/versions/v2.3/{design,detailed-design}.md`（临时脚本），3+4 张 Mermaid 图渲染成功，已核对链接及编号。定稿 `6f4d8a5`，实现与验证脚本 `4373d25`，[验收记录](versions/v2.3/verification.md) `9aef535`。前端 19/19、构建通过、Chrome 8/8。
@@ -14,7 +16,7 @@
 - **v1.1 状态**　2026-12-21 [本地整版验收通过](versions/v1.1/verification.md#acceptance)，未发布。定稿 `455e6f2`，REL-04 人工确认 71/71，两次重算一致。REL-03 金额误答保留，CR-02 延期。
 - **上一版**　2026-12-20 v1.0 [本地基线复验通过](versions/v1.0/retest.md)，尚未发布。18 项中 11 项实测通过，7 项结合故障或延迟注入通过。[复验摘录](versions/v1.0/retest-evidence.txt)与[首轮失败记录](versions/v1.0/verification.md)分开保存。
 - **后续观察**　小数点后换行可能影响金额理解，两个实例并发初始化同一管理员会触发唯一约束，窄屏管理页需经问答侧栏退出。见[复验报告末节](versions/v1.0/retest.md)。三项均未变更现有约定。
-- **下一项**　v2.4 已完成本地学习验收，尚无已定稿的下一版本，未启用现有演示服务的采集。v2.0 [本地模拟学习验收通过](versions/v2.0/delivery.md)，未发布。v2.1 [本地模拟学习验收通过](versions/v2.1/delivery.md)，未发布。v2.2 [模拟学习验收通过](versions/v2.2/delivery.md)，未发布。v2.3 [模拟学习验收通过](versions/v2.3/delivery.md)，未发布。真实渠道授权、联调和最终验收待定。
+- **下一项**　v2.4 已完成本地学习验收，下一项为 v3.0 开发验证，未启用现有演示服务的采集。v2.0 [本地模拟学习验收通过](versions/v2.0/delivery.md)，未发布。v2.1 [本地模拟学习验收通过](versions/v2.1/delivery.md)，未发布。v2.2 [模拟学习验收通过](versions/v2.2/delivery.md)，未发布。v2.3 [模拟学习验收通过](versions/v2.3/delivery.md)，未发布。真实渠道授权、联调和最终验收待定。
 
 - **REL-04 复核准备**　`7b5a26c`、`33cfdfb` 提供预判。正式采用用户[导出文件](versions/v1.1/review.json)，71 组对应 162 条唯一追踪记录。[质量报告](versions/v1.1/baseline.md)按原标准重算，未改原始样本。
 - **ACL-01～03 依赖准备**　`46f6e96` 隔离 PostgreSQL 17 按 V1～V10 SQL 建库，两租户合成记录写入通过。未运行 V11 或应用鉴权。开工条件按下方 CR-01 更新。
@@ -52,6 +54,7 @@ v1.2 [交付说明书](versions/v1.2/delivery.md) `8bff096`，含本版实际界
 | v2.2 | 2026-12-23 | 2027-01-31（模拟条件预测） | 2026-12-23 | — | 原路线图 2027-07-04，原顺延 2027-08-01。假设 2026-12-28 获批开工，32～44 有效小时，每周 10 小时。真实总验收待定 |
 | v2.3 | 2026-12-25 | 2027-01-10（原条件预测） | 2026-12-25 | — | 原估 18～28 小时，精简版 10～16 小时。评审及依赖提前就绪，仅本机模拟通过，无连续工时记录 |
 | v2.4 | 2026-12-26 | 2027-01-24（原条件预测） | 2026-12-26 | — | 初估 22～32 小时，数据库方案 28～40 小时。定稿及依赖提前就绪，复用隔离环境，无连续工时记录 |
+| v3.0 | 2026-12-28 | 2027-02-07 | — | — | 36～52 小时，按每周 10 小时条件预测 |
 
 开工、范围变化、阻塞或验收时核对本表。按剩余工时除以近期每周有效投入并向上取整，再加无法重叠的等待周数，更新本版和后续依赖版本。记录调整日期、原预测、新预测和原因。没有可核实的工时就留空，不能用提交次数换算。
 
@@ -69,6 +72,7 @@ v1.2 [交付说明书](versions/v1.2/delivery.md) `8bff096`，含本版实际界
 | [v2.2](versions/v2.2/requirements.md) | 定稿 52c4e05 | [概要及估算](versions/v2.2/design.md#estimate) · [详细设计](versions/v2.2/detailed-design.md) | [验收](versions/v2.2/verification.md) · [交付](versions/v2.2/delivery.md)，模拟通过，未发布 |
 | [v2.3](versions/v2.3/requirements.md) | 定稿 6f4d8a5 | [概要设计](versions/v2.3/design.md) · [详细设计](versions/v2.3/detailed-design.md) | 实现 4373d25 · [验收](versions/v2.3/verification.md) · [交付](versions/v2.3/delivery.md)，模拟通过，未发布 |
 | [v2.4](versions/v2.4/requirements.md) | 定稿 e594c2e | [概要设计](versions/v2.4/design.md) · [详细设计](versions/v2.4/detailed-design.md) | fe12df3、6f4af98、647fa06、b89419e · [验收](versions/v2.4/verification.md) · [交付](versions/v2.4/delivery.md)，本地通过，未发布 |
+| [v3.0](versions/v3.0/requirements.md) | 定稿 0594e16 | [概要](versions/v3.0/design.md) · [详细设计](versions/v3.0/detailed-design.md) | 开发中 |
 
 ### v1.0 历史提交索引
 
